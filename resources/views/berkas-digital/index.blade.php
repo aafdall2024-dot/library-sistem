@@ -395,9 +395,9 @@
                         <td class="c-ukuran text-slate-600">{{ $b->ukuran_berkas }} MB</td>
                         <td class="c-lokasi font-mono text-xs text-slate-600 max-w-xs truncate">
                             @if($b->lokasi_berkas)
-                                <a href="{{ asset($b->lokasi_berkas) }}" target="_blank" class="text-indigo-600 hover:underline">{{ $b->lokasi_berkas }}</a>
+                            <a href="{{ asset($b->lokasi_berkas) }}" target="_blank" type="application/pdf" class="text-indigo-600 hover:underline">{{ $b->lokasi_berkas }}</a>
                             @else
-                                -
+                            -
                             @endif
                         </td>
                         <td class="c-act">
