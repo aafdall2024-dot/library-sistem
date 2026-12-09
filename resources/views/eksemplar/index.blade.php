@@ -15,12 +15,12 @@
             .kt * { box-sizing:border-box; }
             .kt-head h1 { font-size:1.45rem; font-weight:700; margin:0; }
             .kt-head p  { margin:.2rem 0 0; color:var(--muted); font-size:.9rem; }
-        
+
             .kt-card { background:#fff; border:1px solid var(--line); border-radius:20px; box-shadow:0 1px 3px rgba(15,23,42,.04); }
             .kt-top  { display:flex; align-items:center; justify-content:space-between; gap:1rem; flex-wrap:wrap; padding:1.5rem 1.75rem; margin:1.5rem 0; }
             .kt-top h2 { margin:0; font-size:1.25rem; font-weight:700; }
             .kt-top p  { margin:.25rem 0 0; color:var(--muted); }
-        
+
             .kt-btn { display:inline-flex; align-items:center; gap:.5rem; border:0; cursor:pointer; font:inherit; font-weight:600; border-radius:12px; padding:.75rem 1.25rem; transition:transform .15s, box-shadow .15s, background .15s; }
             .kt-btn:focus-visible, .kt-input:focus-visible, .kt-act:focus-visible { outline:3px solid #c7d2fe; outline-offset:2px; }
             .kt-btn-primary { background:var(--brand); color:#fff; box-shadow:0 8px 20px rgba(79,70,229,.3); }
@@ -28,39 +28,67 @@
             .kt-btn-ghost { background:#f1f5f9; color:var(--ink); }
             .kt-btn-ghost:hover { background:#e2e8f0; }
             .kt-btn-danger { background:var(--danger); color:#fff; }
-        
+
             .kt-bar { display:flex; align-items:center; justify-content:space-between; gap:1rem; flex-wrap:wrap; padding:1.1rem 1.75rem; border-bottom:1px solid var(--line); }
-            .kt-bar strong { font-size:.85rem; letter-spacing:.02em; }
+            .kt-bar strong { font-size:.85rem; letter-spacing:.04em; }
             .kt-badge { background:var(--brand-soft); color:var(--brand); font-weight:600; font-size:.82rem; padding:.35rem .9rem; border-radius:999px; }
-            .kt-search { display:flex; gap:.5rem; flex:1 1 260px; max-width:360px; }
+            .kt-search { display:flex; gap:.5rem; flex:1 1 260px; max-width:380px; }
+            .kt-search-wrap { position:relative; flex:1; }
+            .kt-search-wrap svg { position:absolute; left:.85rem; top:50%; transform:translateY(-50%); color:#94a3b8; pointer-events:none; }
+            .kt-search-wrap .kt-input { padding-left:2.5rem; }
             .kt-input { width:100%; font:inherit; padding:.65rem .9rem; border:1px solid #dfe3ee; border-radius:12px; background:#fff; color:var(--ink); }
             .kt-input:focus { border-color:var(--brand); }
             .kt-input.is-invalid { border-color:var(--danger); }
-        
+
             .kt-flash { margin:0 0 1.25rem; padding:.9rem 1.1rem; border-radius:14px; font-weight:500; }
             .kt-flash.ok  { background:#ecfdf5; color:#047857; }
             .kt-flash.err { background:var(--danger-soft); color:var(--danger); }
-        
-            .kt-table { width:100%; border-collapse:collapse; }
-            .kt-table th { text-align:left; font-size:.75rem; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); padding:1rem 1.75rem; background:#fafbff; }
-            .kt-table td { padding:1.1rem 1.75rem; border-top:1px solid var(--line); vertical-align:middle; }
-            .kt-table tbody tr:hover { background:#fafbff; }
-            .kt-id { color:var(--brand); font-weight:700; }
-            .kt-name { font-weight:600; }
-            .kt-actions { display:flex; gap:.4rem; justify-content:flex-end; }
-            .kt-act { border:0; cursor:pointer; font:inherit; font-weight:600; font-size:.85rem; padding:.4rem .9rem; border-radius:8px; }
-            .kt-act.edit { background:var(--amber-soft); color:var(--amber); }
-            .kt-act.del  { background:var(--danger-soft); color:var(--danger); }
-            .kt-act:hover { filter:brightness(.95); }
+
+            /* ===== Tabel ===== */
+            .kt-scroll { overflow-x:auto; }
+            .kt-table { width:100%; border-collapse:separate; border-spacing:0; min-width:860px; }
+            .kt-table th { text-align:left; font-size:.72rem; font-weight:700; letter-spacing:.08em; text-transform:uppercase; color:#94a3b8; padding:.9rem 1.25rem; background:#f8fafc; border-bottom:1px solid var(--line); white-space:nowrap; }
+            .kt-table th:first-child, .kt-table td:first-child { padding-left:1.75rem; }
+            .kt-table th:last-child,  .kt-table td:last-child  { padding-right:1.75rem; }
+            .kt-table td { padding:.95rem 1.25rem; border-bottom:1px solid var(--line); vertical-align:middle; background:#fff; transition:background .15s; }
+            .kt-table tbody tr:last-child td { border-bottom:0; }
+            .kt-table tbody tr:hover td { background:#f8f9ff; }
             .kt-table .r { text-align:right; }
-        
+
+            .kt-no { display:inline-flex; align-items:center; justify-content:center; width:30px; height:30px; border-radius:10px; background:#f1f5f9; color:#475569; font-weight:700; font-size:.8rem; }
+
+            .kt-book { display:flex; align-items:center; gap:.85rem; min-width:220px; }
+            .kt-book-ico { flex:0 0 40px; width:40px; height:40px; border-radius:12px; background:linear-gradient(135deg,#eef2ff,#e0e7ff); color:var(--brand); display:flex; align-items:center; justify-content:center; }
+            .kt-book-name { font-weight:700; color:var(--ink); line-height:1.25; }
+
+            .kt-rak { display:inline-flex; align-items:center; gap:.4rem; padding:.3rem .7rem; border-radius:8px; background:#f1f5f9; color:#475569; font-size:.82rem; font-weight:600; white-space:nowrap; }
+            .kt-code { display:inline-flex; align-items:center; gap:.4rem; font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:.8rem; font-weight:700; letter-spacing:.04em; color:#334155; padding:.3rem .65rem; border:1px dashed #cbd5e1; border-radius:8px; background:#fcfcfd; }
+
+            .kt-pill { display:inline-flex; align-items:center; gap:.4rem; padding:.3rem .75rem; border-radius:999px; font-size:.78rem; font-weight:700; white-space:nowrap; }
+            .kt-pill::before { content:""; width:6px; height:6px; border-radius:50%; background:currentColor; }
+            .kt-pill.ok     { background:#ecfdf5; color:#047857; }
+            .kt-pill.warn   { background:#fffbeb; color:#b45309; }
+            .kt-pill.bad    { background:#fff1f2; color:#be123c; }
+            .kt-pill.avail  { background:#eef2ff; color:#4338ca; }
+            .kt-pill.borrow { background:#eff6ff; color:#1d4ed8; }
+            .kt-pill.proc   { background:#faf5ff; color:#7e22ce; }
+
+            .kt-actions { display:flex; gap:.4rem; justify-content:flex-end; }
+            .kt-act { border:0; cursor:pointer; width:36px; height:36px; display:inline-flex; align-items:center; justify-content:center; border-radius:10px; transition:transform .15s, background .15s; }
+            .kt-act:hover { transform:translateY(-1px); }
+            .kt-act.edit { background:var(--amber-soft); color:var(--amber); }
+            .kt-act.edit:hover { background:#fde9c0; }
+            .kt-act.del  { background:var(--danger-soft); color:var(--danger); }
+            .kt-act.del:hover { background:#fde2e2; }
+
             .kt-empty { padding:3.5rem 1.5rem; text-align:center; color:var(--muted); }
             .kt-empty b { display:block; color:var(--ink); font-size:1.05rem; margin-bottom:.35rem; }
-        
+
             .kt-pager { display:flex; align-items:center; justify-content:space-between; gap:1rem; padding:1rem 1.75rem; border-top:1px solid var(--line); color:var(--muted); font-size:.9rem; }
             .kt-pager a, .kt-pager span.dis { padding:.45rem .9rem; border-radius:10px; background:#f1f5f9; color:var(--ink); text-decoration:none; font-weight:600; }
+            .kt-pager a:hover { background:#e2e8f0; }
             .kt-pager span.dis { opacity:.45; }
-        
+
             .kt-dialog { border:0; border-radius:22px; padding:0; width:min(480px, calc(100% - 2rem)); box-shadow:0 30px 80px rgba(15,23,42,.35); background:#fff; }
             .kt-dialog::backdrop { background:rgba(15,23,42,.55); backdrop-filter:blur(3px); }
             .kt-dialog form { padding:1.75rem; }
@@ -94,13 +122,17 @@
             <div class="kt-bar">
                 <strong>TABEL EKSEMPLAR BUKU</strong>
                 <form method="GET" class="kt-search" role="search">
-                    <input type="search" name="q" value="{{ $q ?? '' }}" class="kt-input" placeholder="Cari barcode / buku / rak" aria-label="Cari eksemplar">
+                    <div class="kt-search-wrap">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
+                        <input type="search" name="q" value="{{ $q ?? '' }}" class="kt-input" placeholder="Cari barcode / buku / rak" aria-label="Cari eksemplar">
+                    </div>
                     <button class="kt-btn kt-btn-ghost" type="submit">Cari</button>
                 </form>
                 <span class="kt-badge">Total: {{ isset($eksemplarList) && method_exists($eksemplarList, 'total') ? $eksemplarList->total() : count($eksemplarList ?? []) }} Eksemplar</span>
             </div>
 
             @if (isset($eksemplarList) && count($eksemplarList))
+                <div class="kt-scroll">
                 <table class="kt-table">
                     <thead>
                         <tr>
@@ -115,43 +147,60 @@
                     </thead>
                     <tbody>
                     @foreach ($eksemplarList as $e)
+                        @php
+                            $no = method_exists($eksemplarList, 'firstItem') ? $eksemplarList->firstItem() + $loop->index : $loop->iteration;
+                            $kondisiCls = $e->kondisi == 'baik' ? 'ok' : ($e->kondisi == 'rusak' ? 'warn' : 'bad');
+                            $statusCls  = $e->status == 'tersedia' ? 'avail' : ($e->status == 'dipinjam' ? 'borrow' : 'proc');
+                        @endphp
                         <tr>
-                            <td class="c-id kt-id">{{ $loop->iteration }}</td>
-                            <td class="c-buku kt-name">{{ $e->judul_buku }}</td>
-                            <td class="c-rak text-slate-600">{{ $e->nama_rak }}</td>
-                            <td class="c-barcode font-mono text-xs font-semibold bg-slate-100 px-2 py-1 rounded">{{ $e->kode_barcode }}</td>
-                            <td class="c-kondisi">
-                                <span class="px-2.5 py-1 rounded-full text-xs font-semibold 
-                                    {{ $e->kondisi == 'baik' ? 'bg-emerald-50 text-emerald-700' : ($e->kondisi == 'rusak' ? 'bg-amber-50 text-amber-700' : 'bg-rose-50 text-rose-700') }}">
-                                    {{ ucfirst($e->kondisi) }}
+                            <td><span class="kt-no">{{ $no }}</span></td>
+                            <td>
+                                <div class="kt-book">
+                                    <div class="kt-book-ico">
+                                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/></svg>
+                                    </div>
+                                    <span class="kt-book-name">{{ $e->judul_buku }}</span>
+                                </div>
+                            </td>
+                            <td>
+                                <span class="kt-rak">
+                                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 6h16M4 10h16M4 14h16M4 18h16"/></svg>
+                                    {{ $e->nama_rak }}
                                 </span>
                             </td>
-                            <td class="c-status">
-                                <span class="px-2.5 py-1 rounded-full text-xs font-semibold 
-                                    {{ $e->status == 'tersedia' ? 'bg-indigo-50 text-indigo-700' : ($e->status == 'dipinjam' ? 'bg-blue-50 text-blue-700' : 'bg-purple-50 text-purple-700') }}">
-                                    {{ ucfirst($e->status) }}
+                            <td>
+                                <span class="kt-code">
+                                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 5v14M8 5v14M12 5v14M16 5v14M20 5v14"/></svg>
+                                    {{ $e->kode_barcode }}
                                 </span>
                             </td>
-                            <td class="c-act">
+                            <td><span class="kt-pill {{ $kondisiCls }}">{{ ucfirst($e->kondisi) }}</span></td>
+                            <td><span class="kt-pill {{ $statusCls }}">{{ ucfirst($e->status) }}</span></td>
+                            <td>
                                 <div class="kt-actions">
-                                    <button type="button" class="kt-act edit"
+                                    <button type="button" class="kt-act edit" title="Edit" aria-label="Edit eksemplar {{ $e->kode_barcode }}"
                                             data-open="edit"
                                             data-id="{{ $e->id }}"
                                             data-buku_id="{{ $e->buku_id }}"
                                             data-rak_id="{{ $e->rak_id }}"
                                             data-barcode="{{ $e->kode_barcode }}"
                                             data-kondisi="{{ $e->kondisi }}"
-                                            data-status="{{ $e->status }}">Edit</button>
-                                    <button type="button" class="kt-act del"
+                                            data-status="{{ $e->status }}">
+                                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"/></svg>
+                                    </button>
+                                    <button type="button" class="kt-act del" title="Hapus" aria-label="Hapus eksemplar {{ $e->kode_barcode }}"
                                             data-open="delete"
                                             data-id="{{ $e->id }}"
-                                            data-nama="{{ $e->kode_barcode }}">Hapus</button>
+                                            data-nama="{{ $e->kode_barcode }}">
+                                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4a1 1 0 011-1h6a1 1 0 011 1v2m2 0v14a2 2 0 01-2 2H8a2 2 0 01-2-2V6h12zM10 11v6M14 11v6"/></svg>
+                                    </button>
                                 </div>
                             </td>
                         </tr>
                     @endforeach
                     </tbody>
                 </table>
+                </div>
 
                 @if (method_exists($eksemplarList, 'hasPages') && $eksemplarList->hasPages())
                     <div class="kt-pager">

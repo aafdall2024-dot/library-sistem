@@ -23,32 +23,32 @@
         </a>
     </header>
 
-    <!-- Statistik: satu blok, empat angka -->
+    <!-- Statistik: kotak putih bersih dengan border -->
     <section aria-label="Statistik perpustakaan">
-        <div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-px bg-white/15 rounded-2xl overflow-hidden bg-[#0a2a63] text-white">
+        <div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
 
-            <div class="bg-[#0a2a63] p-6 lg:p-7">
-                <p class="text-sm text-blue-100/80">Koleksi buku</p>
-                <p class="font-bold mt-3 text-4xl tabular-nums">{{ number_format($totalBuku ?? 0) }}</p>
-                <p class="mt-2 text-xs text-blue-100/60">Terdaftar di database sistem</p>
+            <div class="bg-white p-6 lg:p-7 rounded-2xl border border-slate-200/80 shadow-sm">
+                <p class="text-sm font-semibold text-slate-500">Koleksi buku</p>
+                <p class="font-bold mt-3 text-4xl text-slate-900 tabular-nums">{{ number_format($totalBuku ?? 0) }}</p>
+                <p class="mt-2 text-xs text-slate-400">Terdaftar di database sistem</p>
             </div>
 
-            <div class="bg-[#0a2a63] p-6 lg:p-7">
-                <p class="text-sm text-blue-100/80">Anggota terdaftar</p>
-                <p class="font-bold mt-3 text-4xl tabular-nums">{{ number_format($totalAnggota ?? 0) }}</p>
-                <p class="mt-2 text-xs text-blue-100/60">Anggota perpustakaan aktif</p>
+            <div class="bg-white p-6 lg:p-7 rounded-2xl border border-slate-200/80 shadow-sm">
+                <p class="text-sm font-semibold text-slate-500">Anggota terdaftar</p>
+                <p class="font-bold mt-3 text-4xl text-slate-900 tabular-nums">{{ number_format($totalAnggota ?? 0) }}</p>
+                <p class="mt-2 text-xs text-slate-400">Anggota perpustakaan aktif</p>
             </div>
 
-            <div class="bg-[#0a2a63] p-6 lg:p-7">
-                <p class="text-sm text-blue-100/80">Sedang dipinjam</p>
-                <p class="font-bold mt-3 text-4xl tabular-nums">{{ number_format($totalPeminjaman ?? 0) }}</p>
-                <p class="mt-2 text-xs text-blue-100/60">Buku dalam masa peminjaman</p>
+            <div class="bg-white p-6 lg:p-7 rounded-2xl border border-slate-200/80 shadow-sm">
+                <p class="text-sm font-semibold text-slate-500">Sedang dipinjam</p>
+                <p class="font-bold mt-3 text-4xl text-slate-900 tabular-nums">{{ number_format($totalPeminjaman ?? 0) }}</p>
+                <p class="mt-2 text-xs text-slate-400">Buku dalam masa peminjaman</p>
             </div>
 
-            <div class="bg-[#0a2a63] p-6 lg:p-7">
-                <p class="text-sm text-blue-100/80">Total denda</p>
-                <p class="font-bold mt-3 text-4xl tabular-nums whitespace-nowrap"><span class="text-lg mr-1 text-blue-100/70">Rp</span>{{ number_format($totalDenda ?? 0, 0, ',', '.') }}</p>
-                <p class="mt-2 text-xs text-blue-100/60">Akumulasi denda keterlambatan</p>
+            <div class="bg-white p-6 lg:p-7 rounded-2xl border border-slate-200/80 shadow-sm">
+                <p class="text-sm font-semibold text-slate-500">Total denda</p>
+                <p class="font-bold mt-3 text-4xl text-slate-900 tabular-nums whitespace-nowrap"><span class="text-lg mr-1 text-slate-400">Rp</span>{{ number_format($totalDenda ?? 0, 0, ',', '.') }}</p>
+                <p class="mt-2 text-xs text-slate-400">Akumulasi denda keterlambatan</p>
             </div>
 
         </div>

@@ -42,7 +42,7 @@ class AuthController extends Controller
             }
 
             // Jika Anggota biasa (role_id != 1), arahkan ke dashboard/beranda anggota
-            return redirect()->intended('/dashboard');
+            return redirect()->intended('/dashboard/anggota');
         }
 
         return back()->withErrors([

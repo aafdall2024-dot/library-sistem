@@ -14,6 +14,16 @@
             font-family: 'Plus Jakarta Sans', sans-serif;
         }
 
+        /* Sembunyikan scrollbar sidebar (tetap bisa di-scroll) */
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+
         .kt {
             --ink: #0f172a;
             --muted: #64748b;
@@ -149,136 +159,70 @@
 </head>
 
 <body class="bg-slate-50 text-slate-800 antialiased flex h-screen overflow-hidden">
-    <!-- Sidebar -->
-    <aside class="w-64 h-screen sticky top-0 flex flex-col bg-slate-900 border-r border-slate-800 z-40">
 
-        <!-- 1. Header: Logo & Teks Admin (Diam di atas) -->
-        <div class="p-6 border-b border-slate-800/60 flex items-center gap-3 flex-shrink-0">
-            <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-indigo-600 to-violet-500 flex items-center justify-center text-white font-bold text-lg shadow-lg shadow-indigo-600/30">
+    @php
+        // Daftar menu: label, url, pola route untuk status aktif, path ikon (heroicons outline)
+        $menus = [
+            ['Dashboard',   url('/dashboard/admin'),      ['dashboard/admin*', 'admin/dashboard*'], 'M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z'],
+            ['Data Buku',   route('buku.index'),          ['admin/buku*'],      'M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253'],
+            ['Kategori',    url('/admin/kategori'),       ['admin/kategori*'],  'M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z'],
+            ['Penulis',     url('/admin/penulis'),        ['admin/penulis*'],   'M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z'],
+            ['Penerbit',    url('/admin/penerbit'),       ['admin/penerbit*'],  'M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4'],
+            ['Rak Buku',    url('/admin/rak'),            ['admin/rak*'],       'M4 6h16M4 10h16M4 14h16M4 18h16'],
+            ['Eksemplar',   url('/admin/eksemplar'),      ['admin/eksemplar*'], 'M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4'],
+            ['Peminjaman',  url('/admin/peminjaman'),     ['admin/peminjaman*'],'M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4'],
+            ['File Digital',url('/admin/file-digital'),   ['admin/file-digital*'],'M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z'],
+            ['Data Anggota',url('/admin/anggota'),        ['admin/anggota*'],   'M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z'],
+            ['Data Pengguna',url('/admin/pengguna'),      ['admin/pengguna*'],  'M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z'],
+            ['Laporan',     url('/admin/laporan'),        ['admin/laporan*'],   'M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z'],
+        ];
+    @endphp
+
+    <!-- Sidebar -->
+    <aside class="w-64 h-screen sticky top-0 flex flex-col bg-gradient-to-b from-[#232850] to-[#0e1129] z-40 shadow-xl">
+
+        <!-- Header / Logo -->
+        <div class="px-5 py-5 flex items-center gap-3 flex-shrink-0">
+            <div class="w-10 h-10 rounded-xl bg-white/15 ring-1 ring-white/20 flex items-center justify-center text-white font-extrabold text-lg">
                 D
             </div>
-            <div class="flex flex-col">
-                <div class="flex items-center gap-2">
-                    <span class="font-extrabold text-white tracking-wide text-base">DalzSistem</span>
-                    <span class="px-2 py-0.5 text-[10px] font-bold uppercase tracking-widest bg-indigo-500/20 text-indigo-400 border border-indigo-500/30 rounded-full">ADMIN</span>
-                </div>
-                <span class="text-xs text-slate-400 font-medium">Panel Pengelola</span>
+            <div class="leading-tight">
+                <p class="font-extrabold text-white text-base tracking-wide">DalzSistem</p>
+                <p class="text-[11px] text-indigo-200/70 font-medium">Panel Pengelola</p>
             </div>
         </div>
 
-        <!-- 2. Navigasi Menu Tengah (Bisa di-scroll mandiri jika menu berlebih, scrollbar disembunyikan agar rapi) -->
-
-        <div class="flex-1 overflow-y-auto px-4 py-4 space-y-1.5 text-sm font-medium scrollbar-thin scrollbar-thumb-slate-700">
-            <p class="px-2 text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-3">Menu Utama</p>
-        <nav class="space-y-1.5 text-sm font-medium">
-
-            <!-- Dashboard -->
-            <a href="{{ url('/dashboard/admin') }}" class="flex items-center gap-3 px-4 py-3 rounded-2xl transition-all duration-200 {{ Request::is('dashboard/admin*') || Request::is('admin/dashboard*') ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-600/25 font-semibold' : 'text-slate-400 hover:bg-slate-900 hover:text-white' }}">
-                <svg class="w-5 h-5 {{ Request::is('dashboard/admin*') || Request::is('admin/dashboard*') ? 'text-white' : 'text-slate-400' }}" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z" />
-                </svg>
-                <span>Dashboard</span>
-            </a>
-
-            <!-- Data Buku -->
-            <a href="{{ route('buku.index') }}" class="flex items-center gap-3 px-4 py-3 rounded-2xl transition-all duration-200 {{ Request::is('admin/buku*') ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-600/25 font-semibold' : 'text-slate-400 hover:bg-slate-900 hover:text-white' }}">
-                <svg class="w-5 h-5 {{ Request::is('admin/buku*') ? 'text-white' : 'text-slate-400' }}" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
-                </svg>
-                <span>Data Buku</span>
-            </a>
-
-            <!-- Kategori -->
-            <a href="{{ url('/admin/kategori') }}" class="flex items-center gap-3 px-4 py-3 rounded-2xl transition-all duration-200 {{ Request::is('admin/kategori*') ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-600/25 font-semibold' : 'text-slate-400 hover:bg-slate-900 hover:text-white' }}">
-                <svg class="w-5 h-5 {{ Request::is('admin/kategori*') ? 'text-white' : 'text-slate-400' }}" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z" />
-                </svg>
-                <span>Kategori</span>
-            </a>
-
-            <!-- Penulis -->
-            <a href="{{ url('/admin/penulis') }}" class="flex items-center gap-3 px-4 py-3 rounded-2xl transition-all duration-200 {{ Request::is('admin/penulis*') ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-600/25 font-semibold' : 'text-slate-400 hover:bg-slate-900 hover:text-white' }}">
-                <svg class="w-5 h-5 {{ Request::is('admin/penulis*') ? 'text-white' : 'text-slate-400' }}" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
-                </svg>
-                <span>Penulis</span>
-            </a>
-
-            <!-- Penerbit -->
-            <a href="{{ url('/admin/penerbit') }}" class="flex items-center gap-3 px-4 py-3 rounded-2xl transition-all duration-200 {{ Request::is('admin/penerbit*') ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-600/25 font-semibold' : 'text-slate-400 hover:bg-slate-900 hover:text-white' }}">
-                <svg class="w-5 h-5 {{ Request::is('admin/penerbit*') ? 'text-white' : 'text-slate-400' }}" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
-                </svg>
-                <span>Penerbit</span>
-            </a>
-
-            <!-- Rak Buku -->
-            <a href="{{ url('/admin/rak') }}" class="flex items-center gap-3 px-4 py-3 rounded-2xl transition-all duration-200 {{ Request::is('admin/rak*') ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-600/25 font-semibold' : 'text-slate-400 hover:bg-slate-900 hover:text-white' }}">
-                <svg class="w-5 h-5 {{ Request::is('admin/rak*') ? 'text-white' : 'text-slate-400' }}" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 10h16M4 14h16M4 18h16" />
-                </svg>
-                <span>Rak Buku</span>
-            </a>
-
-            <!-- Eksemplar -->
-            <a href="{{ url('/admin/eksemplar') }}" class="flex items-center gap-3 px-4 py-3 rounded-2xl transition-all duration-200 {{ Request::is('admin/eksemplar*') ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-600/25 font-semibold' : 'text-slate-400 hover:bg-slate-900 hover:text-white' }}">
-                <svg class="w-5 h-5 {{ Request::is('admin/eksemplar*') ? 'text-white' : 'text-slate-400' }}" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" />
-                </svg>
-                <span>Eksemplar</span>
-            </a>
-
-            <!-- File Digital -->
-            <a href="{{ url('/admin/file-digital') }}" class="flex items-center gap-3 px-4 py-3 rounded-2xl transition-all duration-200 {{ Request::is('admin/file-digital*') ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-600/25 font-semibold' : 'text-slate-400 hover:bg-slate-900 hover:text-white' }}">
-                <svg class="w-5 h-5 {{ Request::is('admin/file-digital*') ? 'text-white' : 'text-slate-400' }}" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-                </svg>
-                <span>File Digital</span>
-            </a>
-
-            <!-- Data Anggota -->
-            <a href="{{ url('/admin/anggota') }}" class="flex items-center gap-3 px-4 py-3 rounded-2xl transition-all duration-200 {{ Request::is('admin/anggota*') ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-600/25 font-semibold' : 'text-slate-400 hover:bg-slate-900 hover:text-white' }}">
-                <svg class="w-5 h-5 {{ Request::is('admin/anggota*') ? 'text-white' : 'text-slate-400' }}" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z" />
-                </svg>
-                <span>Data Anggota</span>
-            </a>
-
-            <!-- Data Pengguna -->
-            <a href="{{ url('/admin/pengguna') }}" class="flex items-center gap-3 px-4 py-3 rounded-2xl transition-all duration-200 {{ Request::is('admin/pengguna*') ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-600/25 font-semibold' : 'text-slate-400 hover:bg-slate-900 hover:text-white' }}">
-                <svg class="w-5 h-5 {{ Request::is('admin/pengguna*') ? 'text-white' : 'text-slate-400' }}" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
-                </svg>
-                <span>Data Pengguna</span>
-            </a>
-
-            <!-- Laporan -->
-            <a href="{{ url('/admin/laporan') }}" class="flex items-center gap-3 px-4 py-3 rounded-2xl transition-all duration-200 {{ Request::is('admin/laporan*') ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-600/25 font-semibold' : 'text-slate-400 hover:bg-slate-900 hover:text-white' }}">
-                <svg class="w-5 h-5 {{ Request::is('admin/laporan*') ? 'text-white' : 'text-slate-400' }}" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
-                </svg>
-                <span>Laporan</span>
-            </a>
-
-            <!-- Menu Riwayat Aktivitas Baru -->
-            <a href="{{ url('/admin/riwayat-aktivitas') }}" class="flex items-center gap-3 px-4 py-3 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800 transition">
-                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
-                </svg>
-                <span>Riwayat Aktivitas</span>
-            </a>
+        <!-- Menu -->
+        <nav class="flex-1 overflow-y-auto no-scrollbar px-3 pb-3 space-y-0.5 text-[13.5px] font-medium">
+            @foreach ($menus as [$label, $href, $patterns, $icon])
+                @php $active = Request::is(...$patterns); @endphp
+                <a href="{{ $href }}"
+                    class="flex items-center gap-3 px-3.5 py-2 rounded-xl transition-all duration-200
+                    {{ $active
+                        ? 'bg-blue-500 text-white font-semibold shadow-lg shadow-blue-600/40'
+                        : 'text-indigo-100/75 hover:bg-white/10 hover:text-white' }}">
+                    <svg class="w-[18px] h-[18px] flex-shrink-0 {{ $active ? 'text-white' : 'text-indigo-200/70' }}" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="{{ $icon }}" />
+                    </svg>
+                    <span>{{ $label }}</span>
+                </a>
+            @endforeach
         </nav>
-        </div>
 
-        <!-- 3. Tombol Keluar di Paling Bawah (Diam / Sticky di bawah) -->
-        <div class="p-4 border-t border-slate-800 flex-shrink-0 bg-slate-900">
+        <!-- Info akses + Keluar -->
+        <div class="p-4 flex-shrink-0 space-y-3">
+            <div class="rounded-xl bg-white/10 ring-1 ring-white/10 px-4 py-3">
+                <p class="text-xs font-bold text-white">Akses admin</p>
+                <p class="text-[11px] text-indigo-100/70 mt-0.5 leading-snug">Kelola koleksi, tinjau peminjaman.</p>
+            </div>
+
             <form action="{{ route('logout') }}" method="POST">
                 @csrf
-                <button type="submit" class="w-full flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-rose-500/10 text-rose-400 hover:bg-rose-500/20 font-semibold text-sm transition">
-                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <button type="submit" class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-indigo-100/80 hover:bg-rose-500/20 hover:text-rose-200 font-medium text-[13.5px] transition">
+                    <svg class="w-[18px] h-[18px]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
                     </svg>
-                    Keluar Sistem
+                    Keluar
                 </button>
             </form>
         </div>

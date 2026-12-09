@@ -13,6 +13,7 @@ use App\Http\Controllers\BerkasDigitalController;
 use App\Http\Controllers\AnggotaController;
 use App\Http\Controllers\UserManagementController;
 use App\Http\Controllers\RiwayatAktivitasController;
+use App\Http\Controllers\PeminjamanController;
 
 
 // 1. Route Publik (Bisa diakses siapa saja)
@@ -28,12 +29,183 @@ Route::post('/register', [AuthController::class, 'register']);
 // Route Logout
 Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
 
-
-// 1. Rute untuk Anggota / Pengguna Biasa
+// Rute untuk Anggota / Pengguna Biasa (DI LUAR prefix admin)
 Route::middleware(['auth'])->group(function () {
+
+    // Melengkapi data buku: nama penerbit, id kategori (untuk filter), dan stok dari eksemplar
+    $perkayaBuku = function ($koleksi) {
+        $penerbit = \Illuminate\Support\Facades\DB::table('penerbit')->pluck('nama_penerbit', 'id');
+
+        $kategoriPerBuku = collect();
+        if (
+            \Illuminate\Support\Facades\Schema::hasTable('buku_kategori')
+            && \Illuminate\Support\Facades\Schema::hasColumn('buku_kategori', 'kategori_id')
+        ) {
+            $kategoriPerBuku = \Illuminate\Support\Facades\DB::table('buku_kategori')
+                ->get()
+                ->groupBy('buku_id')
+                ->map(fn($baris) => $baris->pluck('kategori_id')->implode(','));
+        }
+
+        return $koleksi->map(function ($b) use ($penerbit, $kategoriPerBuku) {
+            $q = \Illuminate\Support\Facades\DB::table('eksemplar_buku')
+                ->where('buku_id', $b->id)
+                ->where('status', 'Tersedia');
+
+            if (\Illuminate\Support\Facades\Schema::hasColumn('eksemplar_buku', 'kondisi')) {
+                $q->where('kondisi', 'Baik');
+            }
+
+            $b->stok_tersedia = $q->count();
+            $b->nama_penerbit = $penerbit[$b->publisher_id] ?? '-';
+            $b->kategori_ids  = $kategoriPerBuku[$b->id] ?? '';
+
+            return $b;
+        });
+    };
+
     Route::get('/dashboard', function () {
-        return view('dashboard.user');
+        return redirect()->route('dashboard.anggota');
     })->name('dashboard.user');
+
+    Route::get('/dashboard/anggota', function () use ($perkayaBuku) {
+        $userId    = \Illuminate\Support\Facades\Auth::id();
+        $anggota   = \Illuminate\Support\Facades\DB::table('anggota')->where('user_id', $userId)->whereNull('deleted_at')->first();
+        $anggotaId = $anggota->id ?? 0;
+
+        $pinjamanAktif = \Illuminate\Support\Facades\DB::table('peminjaman as p')
+            ->leftJoin('detail_peminjaman as d', 'd.peminjaman_id', '=', 'p.id')
+            ->leftJoin('eksemplar_buku as e', 'e.id', '=', 'd.eksemplar_id')
+            ->leftJoin('buku as b', 'b.id', '=', 'e.buku_id')
+            ->where('p.anggota_id', $anggotaId)
+            ->where('p.status', 'Aktif')
+            ->orderByDesc('p.id')
+            ->select('p.*', 'p.tanggal_jatuh_tempo as jatuh_tempo', 'b.judul')
+            ->get();
+
+        $sedangDipinjam = $pinjamanAktif->count();
+        $totalRiwayat   = \Illuminate\Support\Facades\DB::table('peminjaman')->where('anggota_id', $anggotaId)->count();
+        $totalDenda     = (float) \Illuminate\Support\Facades\DB::table('denda as dn')
+            ->join('peminjaman as p', 'p.id', '=', 'dn.id_peminjaman')
+            ->where('p.anggota_id', $anggotaId)
+            ->where('dn.status', 'BELUM_BAYAR')
+            ->sum('dn.jumlah_denda');
+        $bukuTerbaru    = $perkayaBuku(\App\Models\Buku::orderByDesc('id')->take(10)->get());
+
+        return view('dashboard.user', compact('sedangDipinjam', 'totalRiwayat', 'totalDenda', 'pinjamanAktif', 'bukuTerbaru'));
+    })->name('dashboard.anggota');
+
+    Route::get('/katalog', fn() => redirect('/anggota/katalog'));
+
+    Route::get('/anggota/katalog', function () use ($perkayaBuku) {
+        $bukuList = $perkayaBuku(\App\Models\Buku::orderByDesc('id')->get());
+        $kategoriList = \Illuminate\Support\Facades\DB::table('kategori')->get();
+        $penerbitList = \Illuminate\Support\Facades\DB::table('penerbit')->get();
+
+        return view('katalog.index', compact('bukuList', 'kategoriList', 'penerbitList'));
+    })->name('anggota.katalog');
+
+    Route::get('/anggota/pinjam/{id}', function ($id) {
+        $buku = \App\Models\Buku::findOrFail($id);
+
+        return back()->with('success', 'Permintaan pinjam buku "' . $buku->judul . '" berhasil diproses.');
+    })->name('anggota.pinjam.show');
+
+    Route::post('/anggota/pinjam/{id}', function (\Illuminate\Http\Request $request, $id) {
+        $buku   = \App\Models\Buku::findOrFail($id);
+        $userId = \Illuminate\Support\Facades\Auth::id();
+
+        $anggota = \Illuminate\Support\Facades\DB::table('anggota')
+            ->where('user_id', $userId)->whereNull('deleted_at')
+            ->first();
+
+        if (!$anggota) {
+            return back()->with('error', 'Akun kamu belum terdaftar sebagai anggota. Hubungi petugas perpustakaan.');
+        }
+
+        $anggotaId = $anggota->id;
+
+        $petugasId = \Illuminate\Support\Facades\DB::table('users')
+            ->where('id', '!=', $userId)
+            ->value('id') ?? $userId;
+
+        try {
+            \Illuminate\Support\Facades\DB::transaction(function () use ($buku, $anggotaId, $petugasId) {
+                // Cek kuota pinjam (aturan sama dengan admin)
+                $anggotaRow = \Illuminate\Support\Facades\DB::table('anggota')
+                    ->where('id', $anggotaId)
+                    ->lockForUpdate()
+                    ->first();
+
+                $sedangDipinjam = \Illuminate\Support\Facades\DB::table('detail_peminjaman as d')
+                    ->join('peminjaman as p', 'p.id', '=', 'd.peminjaman_id')
+                    ->where('p.anggota_id', $anggotaId)
+                    ->where('d.status', 'Dipinjam')
+                    ->count();
+
+                abort_if(
+                    $sedangDipinjam >= (int) $anggotaRow->maksimal_peminjaman,
+                    422,
+                    'Kuota pinjam kamu sudah penuh (maksimal ' . $anggotaRow->maksimal_peminjaman . ' buku).'
+                );
+
+                // Ambil satu eksemplar yang benar-benar tersedia (dikunci agar tidak bentrok)
+                $q = \Illuminate\Support\Facades\DB::table('eksemplar_buku')
+                    ->where('buku_id', $buku->id)
+                    ->where('status', 'Tersedia');
+
+                if (\Illuminate\Support\Facades\Schema::hasColumn('eksemplar_buku', 'kondisi')) {
+                    $q->where('kondisi', 'Baik');
+                }
+
+                $eksemplarId = $q->lockForUpdate()->value('id');
+
+                abort_if(!$eksemplarId, 422, 'Eksemplar buku ini sedang tidak tersedia.');
+
+                $peminjamanId = \Illuminate\Support\Facades\DB::table('peminjaman')->insertGetId([
+                    'kode_transaksi'      => 'PJM-' . now()->format('YmdHis') . '-' . rand(10, 99),
+                    'anggota_id'          => $anggotaId,
+                    'petugas_id'          => $petugasId,
+                    'tanggal_pinjam'      => now()->toDateString(),
+                    'tanggal_jatuh_tempo' => now()->addDays(7)->toDateString(),
+                    'status'              => 'Aktif',
+                ]);
+
+                \Illuminate\Support\Facades\DB::table('detail_peminjaman')->insert([
+                    'peminjaman_id' => $peminjamanId,
+                    'eksemplar_id'  => $eksemplarId,
+                    'status'        => 'Dipinjam',
+                ]);
+
+                \Illuminate\Support\Facades\DB::table('eksemplar_buku')
+                    ->where('id', $eksemplarId)
+                    ->update(['status' => 'Dipinjam']);
+            });
+        } catch (\Symfony\Component\HttpKernel\Exception\HttpException $e) {
+            // Kuota penuh / stok habis: kembali ke halaman sebelumnya dengan pesan
+            return back()->with('error', $e->getMessage());
+        }
+
+        return redirect('/anggota/peminjaman')
+            ->with('success', 'Buku "' . $buku->judul . '" berhasil dipinjam.');
+    })->name('anggota.pinjam.store');
+
+    Route::get('/anggota/peminjaman', function () {
+        $userId = \Illuminate\Support\Facades\Auth::id();
+
+        $anggota = \Illuminate\Support\Facades\DB::table('anggota')
+            ->where('user_id', $userId)->whereNull('deleted_at')
+            ->first();
+
+        $anggotaId = $anggota->id ?? 0;
+
+        $peminjamanList = \Illuminate\Support\Facades\DB::table('peminjaman')
+            ->where('anggota_id', $anggotaId)
+            ->orderByDesc('id')
+            ->get();
+
+        return view('anggota.peminjaman', compact('peminjamanList'));
+    })->name('anggota.peminjaman');
 });
 
 // 2. Rute Khusus Admin
@@ -50,6 +222,8 @@ Route::get('/admin/buku', [BukuController::class, 'index'])->name('buku.index');
 Route::post('/admin/buku/store', [BukuController::class, 'store'])->name('buku.store');
 Route::post('/admin/buku/update/{id}', [BukuController::class, 'update'])->name('buku.update');
 Route::post('/admin/buku/delete/{id}', [BukuController::class, 'destroy'])->name('buku.destroy');
+Route::post('/admin/buku/bulk', [BukuController::class, 'bulkStore'])->name('buku.bulk');
+
 
 Route::prefix('admin')->group(function () {
     // Manajemen Buku (Otomatis membuat semua route CRUD dengan awalan /admin/buku)
@@ -91,10 +265,9 @@ Route::prefix('admin')->group(function () {
     // Manajemen Riwayat Aktivitas (Tambahkan di sini)
     Route::get('/riwayat-aktivitas', [App\Http\Controllers\RiwayatAktivitasController::class, 'index'])->name('riwayat-aktivitas.index');
 
-     
-
-    
+    Route::get('peminjaman', [PeminjamanController::class, 'index'])->name('peminjaman.index');
+    Route::post('peminjaman', [PeminjamanController::class, 'store'])->name('peminjaman.store');
+    Route::get('peminjaman/{id}/kembali', [PeminjamanController::class, 'formKembali'])->name('peminjaman.kembali.form');
+    Route::post('peminjaman/{id}/kembali', [PeminjamanController::class, 'kembali'])->name('peminjaman.kembali');
+    Route::post('peminjaman/{id}/lunasi-denda', [PeminjamanController::class, 'lunasi'])->name('peminjaman.denda.lunas');
 });
-
-
-

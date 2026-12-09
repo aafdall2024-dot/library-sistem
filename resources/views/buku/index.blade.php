@@ -14,24 +14,66 @@
         open: false,
         mode: 'add',
         q: '',
+        kat: '',
+        pub: '',
         empty: false,
+        shown: 0,
+        total: 0,
         preview: null,
         fileName: '',
         storeUrl: @js(route('buku.store')),
         updateUrl: @js(url('/admin/buku/update')),
         assetBase: @js(asset('')),
-        blank: { id: '', isbn: '', judul: '', deskripsi: '', tahun_terbit: '', edisi: '', bahasa: '', jumlah_halaman: '', publisher_id: '', cover: '' },
+        blank: { id: '', isbn: '', judul: '', deskripsi: '', tahun_terbit: '', edisi: '', bahasa: '', jumlah_halaman: '', publisher_id: '', cover: '', kategori_ids: [] },
         f: {},
+
+        bulkOpen: false,
+        bulkText: '',
+        penerbitNames: @js($penerbitList->pluck('nama_penerbit')->values()),
+        bulkUrl: @js(route('buku.bulk')),
+
         reset() { this.preview = null; this.fileName = ''; if (this.$refs.cover) this.$refs.cover.value = ''; },
-        openAdd() { this.mode = 'add'; this.f = { ...this.blank }; this.reset(); this.open = true; },
-        openEdit(d) { this.mode = 'edit'; this.f = { ...this.blank, ...d }; this.reset(); this.open = true; },
+        resetFilter() { this.q = ''; this.kat = ''; this.pub = ''; },
+        openAdd() { this.mode = 'add'; this.f = { ...this.blank, kategori_ids: [] }; this.reset(); this.open = true; },
+        openEdit(d) { this.mode = 'edit'; this.f = { ...this.blank, ...d, kategori_ids: [...(d.kategori_ids || [])] }; this.reset(); this.open = true; },
         pick(e) { const file = e.target.files[0]; if (file) { this.preview = URL.createObjectURL(file); this.fileName = file.name; } },
-        updateEmpty(el) { const rows = [...el.querySelectorAll('tr[data-s]')]; this.empty = rows.length > 0 && rows.every(r => r.style.display === 'none'); },
+        match(el) {
+            const s = (el.dataset.s || '');
+            const okQ   = !this.q || s.includes(this.q.toLowerCase());
+            const okPub = !this.pub || el.dataset.pub === this.pub;
+            const okKat = !this.kat || (el.dataset.kat || '').split(',').includes(this.kat);
+            return okQ && okPub && okKat;
+        },
+        updateEmpty(el) {
+            const rows = [...el.querySelectorAll('tr[data-s]')];
+            this.total = rows.length;
+            this.shown = rows.filter(r => r.style.display !== 'none').length;
+            this.empty = rows.length > 0 && this.shown === 0;
+        },
         get action() { return this.mode === 'add' ? this.storeUrl : this.updateUrl + '/' + this.f.id; },
-        get coverSrc() { return this.preview || (this.f.cover ? this.assetBase + this.f.cover : null); }
+        get coverSrc() { return this.preview || (this.f.cover ? this.assetBase + this.f.cover : null); },
+
+        get bulkRows() {
+            const t = this.bulkText.replace(/\r/g, '').trim();
+            if (!t) return [];
+            const d = t.includes('\t') ? '\t' : (t.includes(';') ? ';' : ',');
+            const rows = t.split('\n').filter(l => l.trim())
+                .map(l => l.split(d).map(c => c.trim().replace(/^\u0022|\u0022$/g, '')));
+            if (rows[0] && /isbn/i.test(rows[0][0])) rows.shift();
+            const pen = this.penerbitNames.map(n => n.toLowerCase().trim());
+            return rows.map(c => {
+                const r = { isbn: c[0] || '', judul: c[1] || '', penerbit: c[2] || '', tahun_terbit: c[3] || '', edisi: c[4] || '', bahasa: c[5] || '', jumlah_halaman: c[6] || '', kategori: c[7] || '', deskripsi: c[8] || '' };
+                r.err = (!r.isbn || !r.judul) ? 'ISBN/judul kosong'
+                      : !/^\d{4}$/.test(r.tahun_terbit) ? 'Tahun tidak valid'
+                      : !pen.includes(r.penerbit.toLowerCase().trim()) ? 'Penerbit tidak ditemukan'
+                      : '';
+                return r;
+            });
+        },
+        get bulkValid() { return this.bulkRows.filter(r => !r.err); }
      }"
-    @keydown.escape.window="open = false"
-    x-effect="document.body.classList.toggle('overflow-hidden', open)">
+    @keydown.escape.window="open = false; bulkOpen = false"
+    x-effect="document.body.classList.toggle('overflow-hidden', open || bulkOpen)">
 
     <!-- Action Header Card -->
     <div class="bg-white rounded-2xl p-6 border border-slate-200/80 shadow-sm flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
@@ -39,12 +81,25 @@
             <h3 class="text-lg font-bold text-slate-900">Manajemen Data Buku</h3>
             <p class="text-sm text-slate-500">Kelola tambah dan perbarui data koleksi buku perpustakaan.</p>
         </div>
-        <button type="button" @click="openAdd()" class="inline-flex items-center gap-2 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold px-5 py-2.5 rounded-xl shadow-lg shadow-indigo-600/25 transition-all transform hover:-translate-y-0.5 text-sm">
-            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
-            </svg>
-            Tambah Buku Baru
-        </button>
+
+        <div class="flex flex-wrap items-center gap-3">
+            <!-- Tombol bulk insert -->
+            <button type="button" @click="bulkText = ''; bulkOpen = true"
+                class="inline-flex items-center gap-2 bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 font-semibold px-5 py-2.5 rounded-xl transition text-sm">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
+                </svg>
+                Tempel dari Excel
+            </button>
+
+            <!-- Tombol tambah satu buku -->
+            <button type="button" @click="openAdd()" class="inline-flex items-center gap-2 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold px-5 py-2.5 rounded-xl shadow-lg shadow-indigo-600/25 transition-all transform hover:-translate-y-0.5 text-sm">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
+                </svg>
+                Tambah Buku Baru
+            </button>
+        </div>
     </div>
 
     <!-- Notifikasi -->
@@ -54,6 +109,18 @@
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
         </svg>
         <span>{{ session('success') }}</span>
+    </div>
+    @endif
+
+    {{-- Baris yang dilewati saat bulk insert --}}
+    @if(session('warning'))
+    <div role="alert" class="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+        <p class="font-semibold">Beberapa baris dilewati</p>
+        <ul class="mt-1 list-disc list-inside space-y-0.5">
+            @foreach(session('warning') as $w)
+            <li>{{ $w }}</li>
+            @endforeach
+        </ul>
     </div>
     @endif
 
@@ -71,15 +138,53 @@
     <!-- Tabel -->
     <section class="bg-white rounded-xl border border-slate-200 overflow-hidden">
 
-        <div class="px-5 py-4 border-b border-slate-200">
-            <label for="cari" class="sr-only">Cari buku</label>
-            <div class="relative max-w-sm">
-                <svg class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-4.35-4.35M17 11a6 6 0 11-12 0 6 6 0 0112 0z" />
-                </svg>
-                <input id="cari" type="search" x-model="q" placeholder="Cari judul, ISBN, atau penerbit"
-                    class="w-full pl-10 pr-3.5 py-2.5 rounded-lg border border-slate-300 text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:border-[#0a2a63] focus:ring-4 focus:ring-blue-900/10 transition">
+        <!-- Toolbar: pencarian + filter -->
+        <div class="px-5 py-4 border-b border-slate-200 space-y-3">
+            <div class="flex flex-col lg:flex-row lg:items-center gap-3">
+
+                <div class="relative flex-1 min-w-0">
+                    <label for="cari" class="sr-only">Cari buku</label>
+                    <svg class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-4.35-4.35M17 11a6 6 0 11-12 0 6 6 0 0112 0z" />
+                    </svg>
+                    <input id="cari" type="search" x-model="q" placeholder="Cari judul, ISBN, atau penerbit"
+                        class="w-full pl-10 pr-3.5 py-2.5 rounded-lg border border-slate-300 text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:border-[#0a2a63] focus:ring-4 focus:ring-blue-900/10 transition">
+                </div>
+
+                <div class="flex flex-col sm:flex-row gap-3 lg:flex-none">
+                    <div class="sm:w-52">
+                        <label for="filter-kategori" class="sr-only">Filter kategori</label>
+                        <select id="filter-kategori" x-model="kat"
+                            class="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-700 focus:outline-none focus:border-[#0a2a63] focus:ring-4 focus:ring-blue-900/10 transition">
+                            <option value="">Semua kategori</option>
+                            @foreach($kategoriList ?? [] as $kat)
+                            <option value="{{ $kat->id }}">{{ $kat->nama_kategori ?? $kat->nama }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+
+                    <div class="sm:w-52">
+                        <label for="filter-penerbit" class="sr-only">Filter penerbit</label>
+                        <select id="filter-penerbit" x-model="pub"
+                            class="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-700 focus:outline-none focus:border-[#0a2a63] focus:ring-4 focus:ring-blue-900/10 transition">
+                            <option value="">Semua penerbit</option>
+                            @foreach($penerbitList ?? [] as $pub)
+                            <option value="{{ $pub->id }}">{{ $pub->nama_penerbit }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+
+                    <button type="button" x-show="q || kat || pub" x-cloak @click="resetFilter()"
+                        class="rounded-lg bg-slate-100 hover:bg-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-700 transition">
+                        Reset
+                    </button>
+                </div>
             </div>
+
+            <p class="text-xs text-slate-500" x-show="total > 0" x-cloak>
+                Menampilkan <span class="font-semibold text-slate-700" x-text="shown"></span>
+                dari <span class="font-semibold text-slate-700" x-text="total"></span> buku
+            </p>
         </div>
 
         <div class="overflow-x-auto">
@@ -93,14 +198,21 @@
                         <th scope="col" class="py-3 px-5 text-right"><span class="sr-only">Aksi</span></th>
                     </tr>
                 </thead>
-                <tbody class="divide-y divide-slate-100" x-effect="q; $nextTick(() => updateEmpty($el))">
+                <tbody class="divide-y divide-slate-100" x-effect="q; kat; pub; $nextTick(() => updateEmpty($el))">
                     @forelse($bukuList ?? [] as $buku)
                     @php
                     $tersedia = $buku->stok_tersedia ?? 0;
                     $total = $buku->total_eksemplar ?? 0;
+                    // Boleh berupa satu id (kategori_id) atau beberapa id dipisah koma (kategori_ids)
+                    $katIds = $buku->kategori_ids ?? $buku->kategori_id ?? '';
+                    if (is_array($katIds) || $katIds instanceof \Illuminate\Support\Collection) {
+                        $katIds = collect($katIds)->implode(',');
+                    }
                     @endphp
                     <tr data-s="{{ \Illuminate\Support\Str::lower($buku->judul . ' ' . $buku->isbn . ' ' . ($buku->nama_penerbit ?? '')) }}"
-                        x-show="!q || $el.dataset.s.includes(q.toLowerCase())"
+                        data-pub="{{ $buku->publisher_id ?? '' }}"
+                        data-kat="{{ $katIds }}"
+                        x-show="match($el)"
                         class="hover:bg-slate-50/70 transition-colors">
 
                         <td class="py-3.5 px-5">
@@ -142,6 +254,7 @@
                                                 'jumlah_halaman' => (string) ($buku->jumlah_halaman ?? ''),
                                                 'publisher_id' => (string) ($buku->publisher_id ?? ''),
                                                 'cover' => (string) ($buku->cover ?? ''),
+                                                'kategori_ids' => array_values(array_filter(explode(',', (string) ($buku->kategori_ids ?? '')))),
                                             ]))"
                                     class="text-sm font-semibold text-[#0a2a63] hover:underline underline-offset-4">
                                     Edit
@@ -166,7 +279,7 @@
                     <tr x-show="empty" x-cloak>
                         <td colspan="5" class="py-14 text-center">
                             <p class="font-semibold text-slate-900">Buku tidak ditemukan</p>
-                            <p class="mt-1 text-sm text-slate-500">Coba kata kunci lain, atau periksa ejaan judul dan ISBN.</p>
+                            <p class="mt-1 text-sm text-slate-500">Coba kata kunci atau filter lain, atau klik Reset.</p>
                         </td>
                     </tr>
                 </tbody>
@@ -276,6 +389,26 @@
                                 </div>
                             </fieldset>
 
+                            <fieldset class="space-y-3">
+                                <legend class="text-sm font-bold text-slate-900 mb-1">Kategori</legend>
+                                <p class="text-xs text-slate-500 -mt-1">Pilih satu atau lebih kategori untuk buku ini.</p>
+
+                                @if(count($kategoriList ?? []))
+                                <div class="flex flex-wrap gap-2">
+                                    @foreach($kategoriList as $kt)
+                                    <label class="cursor-pointer">
+                                        <input type="checkbox" name="kategori_ids[]" value="{{ $kt->id }}" x-model="f.kategori_ids" class="sr-only peer">
+                                        <span class="inline-flex items-center rounded-full border border-slate-300 bg-white px-3.5 py-1.5 text-sm font-medium text-slate-600 transition hover:border-[#0a2a63] peer-checked:border-[#0a2a63] peer-checked:bg-[#0a2a63] peer-checked:text-white peer-focus-visible:ring-4 peer-focus-visible:ring-blue-900/10">
+                                            {{ $kt->nama_kategori ?? $kt->nama }}
+                                        </span>
+                                    </label>
+                                    @endforeach
+                                </div>
+                                @else
+                                <p class="text-sm text-slate-400">Belum ada kategori. Tambahkan dulu di menu Kategori.</p>
+                                @endif
+                            </fieldset>
+
                             <fieldset class="space-y-4">
                                 <legend class="text-sm font-bold text-slate-900 mb-1">Detail terbitan</legend>
 
@@ -321,6 +454,89 @@
                     <button type="button" @click="open = false" class="rounded-lg border border-slate-300 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 transition">Batal</button>
                     <button type="submit" class="rounded-lg bg-[#0a2a63] hover:bg-[#071d46] px-5 py-2.5 text-sm font-semibold text-white transition focus:outline-none focus:ring-4 focus:ring-blue-900/20"
                         x-text="mode === 'add' ? 'Simpan buku' : 'Simpan perubahan'"></button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal bulk insert: tempel dari Excel / Google Sheets -->
+    <div x-show="bulkOpen" x-cloak class="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6" role="dialog" aria-modal="true" aria-labelledby="bulk-title">
+        <div class="absolute inset-0 bg-slate-900/50 backdrop-blur-sm" @click="bulkOpen = false"></div>
+
+        <div class="relative w-full max-w-5xl max-h-[92vh] bg-white rounded-2xl shadow-2xl flex flex-col overflow-hidden">
+            <form :action="bulkUrl" method="POST" class="flex flex-col min-h-0 max-h-[92vh]">
+                @csrf
+                <input type="hidden" name="rows" :value="JSON.stringify(bulkValid)">
+
+                <!-- Header -->
+                <div class="flex items-start justify-between gap-4 px-6 sm:px-8 py-5 border-b border-slate-200 shrink-0">
+                    <div>
+                        <h2 id="bulk-title" class="font-bold text-2xl text-slate-900 tracking-tight">Tempel data buku</h2>
+                        <p class="mt-1 text-sm text-slate-500">Salin dari Excel / Google Sheets / teks, lalu tempel di kolom bawah.</p>
+                    </div>
+                    <button type="button" @click="bulkOpen = false" aria-label="Tutup" class="-mr-2 w-9 h-9 grid place-items-center rounded-full text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+                        </svg>
+                    </button>
+                </div>
+
+                <!-- Isi -->
+                <div class="flex-1 min-h-0 overflow-y-auto px-6 sm:px-8 py-6 space-y-5">
+                    <div class="rounded-lg bg-slate-50 border border-slate-200 px-4 py-3 text-xs text-slate-600 leading-relaxed">
+                        <p class="font-semibold text-slate-800 mb-1">Urutan kolom</p>
+                        ISBN · Judul · Penerbit · Tahun · Edisi · Bahasa · Jml Halaman · Kategori (pisah dengan <b>|</b>) · Deskripsi
+                        <br>Penerbit &amp; kategori ditulis dengan nama dan harus sudah terdaftar. Baris header otomatis diabaikan.
+                    </div>
+
+                    <textarea x-model="bulkText" rows="6" placeholder="Tempel data di sini (Ctrl+V)…"
+                        class="w-full rounded-lg border border-slate-300 px-3.5 py-2.5 text-sm font-mono text-slate-900 placeholder-slate-400 focus:outline-none focus:border-[#0a2a63] focus:ring-4 focus:ring-blue-900/10 transition"></textarea>
+
+                    <div x-show="bulkRows.length" x-cloak>
+                        <p class="text-sm text-slate-600 mb-2">
+                            <span class="font-semibold text-emerald-700" x-text="bulkValid.length"></span> baris siap disimpan,
+                            <span class="font-semibold text-rose-600" x-text="bulkRows.length - bulkValid.length"></span> bermasalah
+                        </p>
+                        <div class="overflow-x-auto rounded-lg border border-slate-200">
+                            <table class="w-full text-left text-xs">
+                                <thead class="bg-slate-50 text-slate-500">
+                                    <tr>
+                                        <th class="py-2 px-3">#</th>
+                                        <th class="py-2 px-3">ISBN</th>
+                                        <th class="py-2 px-3">Judul</th>
+                                        <th class="py-2 px-3">Penerbit</th>
+                                        <th class="py-2 px-3">Tahun</th>
+                                        <th class="py-2 px-3">Kategori</th>
+                                        <th class="py-2 px-3">Status</th>
+                                    </tr>
+                                </thead>
+                                <tbody class="divide-y divide-slate-100">
+                                    <template x-for="(r, i) in bulkRows" :key="i">
+                                        <tr :class="r.err ? 'bg-rose-50/60' : ''">
+                                            <td class="py-2 px-3 text-slate-400" x-text="i + 1"></td>
+                                            <td class="py-2 px-3" x-text="r.isbn"></td>
+                                            <td class="py-2 px-3 font-medium text-slate-900" x-text="r.judul"></td>
+                                            <td class="py-2 px-3" x-text="r.penerbit"></td>
+                                            <td class="py-2 px-3" x-text="r.tahun_terbit"></td>
+                                            <td class="py-2 px-3" x-text="r.kategori"></td>
+                                            <td class="py-2 px-3">
+                                                <span x-show="!r.err" class="text-emerald-600 font-semibold">OK</span>
+                                                <span x-show="r.err" class="text-rose-600" x-text="r.err"></span>
+                                            </td>
+                                        </tr>
+                                    </template>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Footer -->
+                <div class="flex items-center justify-end gap-3 px-6 sm:px-8 py-4 border-t border-slate-200 bg-white shrink-0">
+                    <button type="button" @click="bulkOpen = false" class="rounded-lg border border-slate-300 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 transition">Batal</button>
+                    <button type="submit" :disabled="!bulkValid.length"
+                        class="rounded-lg bg-[#0a2a63] hover:bg-[#071d46] px-5 py-2.5 text-sm font-semibold text-white transition disabled:opacity-40 disabled:cursor-not-allowed"
+                        x-text="'Simpan ' + bulkValid.length + ' buku'"></button>
                 </div>
             </form>
         </div>

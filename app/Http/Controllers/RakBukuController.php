@@ -38,9 +38,8 @@ class RakBukuController extends Controller
         DB::table('rak')->insert([
             'kode_rak' => $request->kode_rak,         // Contoh: RAK-A1
             'nama_rak' => $request->nama_rak,         // Contoh: Buku Fiksi (Bukan angka lokasi!)
-            'lokasi'   => $request->lokasi,           // Contoh: Lantai 1 / Ruang Baca
-            'created_at' => now(),
-            'updated_at' => now(),
+            'deskripsi_lokasi' => $request->deskripsi_lokasi,
+            
         ]);
 
         return redirect()->route('rak.index')->with('success', 'Rak buku berhasil ditambahkan!');
