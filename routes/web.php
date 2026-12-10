@@ -222,6 +222,7 @@ Route::get('/admin/buku', [BukuController::class, 'index'])->name('buku.index');
 Route::post('/admin/buku/store', [BukuController::class, 'store'])->name('buku.store');
 Route::post('/admin/buku/update/{id}', [BukuController::class, 'update'])->name('buku.update');
 Route::post('/admin/buku/delete/{id}', [BukuController::class, 'destroy'])->name('buku.destroy');
+Route::get('/admin/buku/{id}', [BukuController::class, 'show'])->name('buku.show');
 Route::post('/admin/buku/bulk', [BukuController::class, 'bulkStore'])->name('buku.bulk');
 
 

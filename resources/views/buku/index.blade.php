@@ -24,7 +24,7 @@
         storeUrl: @js(route('buku.store')),
         updateUrl: @js(url('/admin/buku/update')),
         assetBase: @js(asset('')),
-        blank: { id: '', isbn: '', judul: '', deskripsi: '', tahun_terbit: '', edisi: '', bahasa: '', jumlah_halaman: '', publisher_id: '', cover: '', kategori_ids: [] },
+        blank: { id: '', isbn: '', judul: '', deskripsi: '', tahun_terbit: '', edisi: '', bahasa: '', jumlah_halaman: '', publisher_id: '', cover: '', kategori_ids: [], penulis_ids: [] },
         f: {},
 
         bulkOpen: false,
@@ -34,8 +34,8 @@
 
         reset() { this.preview = null; this.fileName = ''; if (this.$refs.cover) this.$refs.cover.value = ''; },
         resetFilter() { this.q = ''; this.kat = ''; this.pub = ''; },
-        openAdd() { this.mode = 'add'; this.f = { ...this.blank, kategori_ids: [] }; this.reset(); this.open = true; },
-        openEdit(d) { this.mode = 'edit'; this.f = { ...this.blank, ...d, kategori_ids: [...(d.kategori_ids || [])] }; this.reset(); this.open = true; },
+        openAdd() { this.mode = 'add'; this.f = { ...this.blank, kategori_ids: [], penulis_ids: [] }; this.reset(); this.open = true; },
+openEdit(d) { this.mode = 'edit'; this.f = { ...this.blank, ...d, kategori_ids: [...(d.kategori_ids || [])], penulis_ids: [...(d.penulis_ids || [])] }; this.reset(); this.open = true; },
         pick(e) { const file = e.target.files[0]; if (file) { this.preview = URL.createObjectURL(file); this.fileName = file.name; } },
         match(el) {
             const s = (el.dataset.s || '');
@@ -206,7 +206,7 @@
                     // Boleh berupa satu id (kategori_id) atau beberapa id dipisah koma (kategori_ids)
                     $katIds = $buku->kategori_ids ?? $buku->kategori_id ?? '';
                     if (is_array($katIds) || $katIds instanceof \Illuminate\Support\Collection) {
-                        $katIds = collect($katIds)->implode(',');
+                    $katIds = collect($katIds)->implode(',');
                     }
                     @endphp
                     <tr data-s="{{ \Illuminate\Support\Str::lower($buku->judul . ' ' . $buku->isbn . ' ' . ($buku->nama_penerbit ?? '')) }}"
@@ -224,7 +224,7 @@
                                     @endif
                                 </div>
                                 <div class="min-w-0">
-                                    <p class="font-semibold text-slate-900 truncate max-w-xs">{{ $buku->judul }}</p>
+                                    <a href="{{ route('buku.show', $buku->id) }}" class="font-semibold text-slate-900 truncate max-w-xs block hover:text-[#0a2a63] hover:underline">{{ $buku->judul }}</a>
                                     <p class="text-xs text-slate-500 mt-0.5">{{ $buku->nama_penerbit ?? '-' }}</p>
                                 </div>
                             </div>
@@ -255,6 +255,7 @@
                                                 'publisher_id' => (string) ($buku->publisher_id ?? ''),
                                                 'cover' => (string) ($buku->cover ?? ''),
                                                 'kategori_ids' => array_values(array_filter(explode(',', (string) ($buku->kategori_ids ?? '')))),
+                                                 'penulis_ids' => array_values(array_filter(explode(',', (string) ($buku->penulis_ids ?? '')))),
                                             ]))"
                                     class="text-sm font-semibold text-[#0a2a63] hover:underline underline-offset-4">
                                     Edit
@@ -406,6 +407,26 @@
                                 </div>
                                 @else
                                 <p class="text-sm text-slate-400">Belum ada kategori. Tambahkan dulu di menu Kategori.</p>
+                                @endif
+                            </fieldset>
+
+                                                        <fieldset class="space-y-3">
+                                <legend class="text-sm font-bold text-slate-900 mb-1">Penulis</legend>
+                                <p class="text-xs text-slate-500 -mt-1">Pilih satu atau lebih penulis untuk buku ini.</p>
+
+                                @if(count($penulisList ?? []))
+                                <div class="flex flex-wrap gap-2">
+                                    @foreach($penulisList as $pn)
+                                    <label class="cursor-pointer">
+                                        <input type="checkbox" name="penulis_ids[]" value="{{ $pn->id }}" x-model="f.penulis_ids" class="sr-only peer">
+                                        <span class="inline-flex items-center rounded-full border border-slate-300 bg-white px-3.5 py-1.5 text-sm font-medium text-slate-600 transition hover:border-[#0a2a63] peer-checked:border-[#0a2a63] peer-checked:bg-[#0a2a63] peer-checked:text-white peer-focus-visible:ring-4 peer-focus-visible:ring-blue-900/10">
+                                            {{ $pn->nama_penulis }}
+                                        </span>
+                                    </label>
+                                    @endforeach
+                                </div>
+                                @else
+                                <p class="text-sm text-slate-400">Belum ada penulis. Tambahkan dulu di menu Penulis.</p>
                                 @endif
                             </fieldset>
 

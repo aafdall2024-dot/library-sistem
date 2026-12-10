@@ -16,9 +16,11 @@ class BukuController extends Controller
                 'buku.*',
                 'penerbit.nama_penerbit',
                 DB::raw("(SELECT COUNT(*) FROM eksemplar_buku WHERE eksemplar_buku.buku_id = buku.id) as total_eksemplar"),
-                DB::raw("(SELECT COUNT(*) FROM eksemplar_buku WHERE eksemplar_buku.buku_id = buku.id AND LOWER(eksemplar_buku.status) = 'tersedia') as stok_tersedia"),
+               DB::raw("(SELECT COUNT(*) FROM eksemplar_buku WHERE eksemplar_buku.buku_id = buku.id AND LOWER(eksemplar_buku.status) = 'tersedia' AND LOWER(eksemplar_buku.kondisi) = 'baik') as stok_tersedia"),
                 // Id kategori tiap buku (dipisah koma) dari tabel buku_kategori
-                DB::raw("(SELECT GROUP_CONCAT(bk.kategori_id) FROM buku_kategori bk WHERE bk.buku_id = buku.id) as kategori_ids")
+                DB::raw("(SELECT GROUP_CONCAT(bk.kategori_id) FROM buku_kategori bk WHERE bk.buku_id = buku.id) as kategori_ids"),
+                // Id penulis tiap buku (dipisah koma) dari tabel buku_penulis
+                DB::raw("(SELECT GROUP_CONCAT(bp.penulis_id) FROM buku_penulis bp WHERE bp.buku_id = buku.id) as penulis_ids")
             )
             ->get();
 
@@ -31,19 +33,29 @@ class BukuController extends Controller
 
         $kategoriList = DB::table('kategori')->orderBy($urut)->get();
 
-        return view('buku.index', compact('bukuList', 'penerbitList', 'kategoriList'));
+        // Daftar penulis untuk pilihan di form
+        $kolomPenulis = $this->kolomPenulis();
+
+        $penulisList = DB::table('penulis')
+            ->select('id', DB::raw("$kolomPenulis as nama_penulis"))
+            ->orderBy($kolomPenulis)
+            ->get();
+
+        return view('buku.index', compact('bukuList', 'penerbitList', 'kategoriList', 'penulisList'));
     }
 
     public function store(Request $request)
     {
         $request->validate([
-            'isbn' => 'required|string|max:50',
+            'isbn' => 'required|string|max:50|unique:buku,isbn',
             'judul' => 'required|string|max:255',
             'tahun_terbit' => 'required|integer',
             'publisher_id' => 'required|integer',
             'cover' => 'nullable|image|mimes:jpeg,png,jpg,webp|max:2048',
             'kategori_ids' => 'nullable|array',
             'kategori_ids.*' => 'integer',
+            'penulis_ids' => 'nullable|array',
+            'penulis_ids.*' => 'integer',
         ]);
 
         $coverPath = null;
@@ -72,6 +84,7 @@ class BukuController extends Controller
             ]);
 
             $this->syncKategori($bukuId, $request->input('kategori_ids', []));
+            $this->syncPenulis($bukuId, $request->input('penulis_ids', []));
         });
 
         return redirect()->route('buku.index')->with('success', 'Buku berhasil ditambahkan!');
@@ -80,13 +93,15 @@ class BukuController extends Controller
     public function update(Request $request, $id)
     {
         $request->validate([
-            'isbn' => 'required|string|max:50',
+            'isbn' => 'required|string|max:50|unique:buku,isbn,' . $id,
             'judul' => 'required|string|max:255',
             'tahun_terbit' => 'required|integer',
             'publisher_id' => 'required|integer',
             'cover' => 'nullable|image|mimes:jpeg,png,jpg,webp|max:2048',
             'kategori_ids' => 'nullable|array',
             'kategori_ids.*' => 'integer',
+            'penulis_ids' => 'nullable|array',
+            'penulis_ids.*' => 'integer',
         ]);
 
         $data = [
@@ -111,6 +126,7 @@ class BukuController extends Controller
         DB::transaction(function () use ($request, $id, $data) {
             DB::table('buku')->where('id', $id)->update($data);
             $this->syncKategori($id, $request->input('kategori_ids', []));
+            $this->syncPenulis($id, $request->input('penulis_ids', []));
         });
 
         return redirect()->route('buku.index')->with('success', 'Data buku berhasil diperbarui!');
@@ -118,12 +134,29 @@ class BukuController extends Controller
 
     public function destroy($id)
     {
+        // Tolak jika buku masih punya eksemplar (hindari error foreign key / data yatim)
+        if (DB::table('eksemplar_buku')->where('buku_id', $id)->exists()) {
+            return redirect()->route('buku.index')
+                ->withErrors(['hapus' => 'Buku masih punya eksemplar. Hapus eksemplarnya dulu.']);
+        }
+
         DB::transaction(function () use ($id) {
             DB::table('buku_kategori')->where('buku_id', $id)->delete();
+            DB::table('buku_penulis')->where('buku_id', $id)->delete();
             DB::table('buku')->where('id', $id)->delete();
         });
 
         return redirect()->route('buku.index')->with('success', 'Data buku berhasil dihapus!');
+    }
+
+    /**
+     * Nama kolom penulis yang dipakai di tabel penulis.
+     */
+    private function kolomPenulis(): string
+    {
+        return Schema::hasColumn('penulis', 'nama_penulis')
+            ? 'nama_penulis'
+            : (Schema::hasColumn('penulis', 'nama') ? 'nama' : 'id');
     }
 
     /**
@@ -144,6 +177,73 @@ class BukuController extends Controller
             DB::table('buku_kategori')->insert($rows);
         }
     }
+
+    /**
+     * Simpan ulang penulis sebuah buku ke tabel buku_penulis.
+     */
+    private function syncPenulis($bukuId, array $penulisIds): void
+    {
+        DB::table('buku_penulis')->where('buku_id', $bukuId)->delete();
+
+        $rows = collect($penulisIds)
+            ->filter()
+            ->unique()
+            ->map(fn($pid) => ['buku_id' => $bukuId, 'penulis_id' => (int) $pid])
+            ->values()
+            ->all();
+
+        if ($rows) {
+            DB::table('buku_penulis')->insert($rows);
+        }
+    }
+
+    public function show($id)
+    {
+        $buku = DB::table('buku')
+            ->leftJoin('penerbit', 'penerbit.id', '=', 'buku.publisher_id')
+            ->select('buku.*', 'penerbit.nama_penerbit')
+            ->where('buku.id', $id)
+            ->firstOrFail();
+
+        // Ambil nama kategori dari tabel pivot buku_kategori
+        $kolomKat = Schema::hasColumn('kategori', 'nama_kategori')
+            ? 'nama_kategori'
+            : (Schema::hasColumn('kategori', 'nama') ? 'nama' : 'id');
+
+        $kategoriNama = DB::table('buku_kategori as bk')
+            ->join('kategori as k', 'k.id', '=', 'bk.kategori_id')
+            ->where('bk.buku_id', $id)
+            ->pluck("k.$kolomKat")
+            ->filter()
+            ->implode(', ');
+
+        // Ambil nama penulis dari tabel pivot buku_penulis
+        $penulisNama = '';
+        if (Schema::hasTable('buku_penulis') && Schema::hasTable('penulis')) {
+            $kolomPenulis = $this->kolomPenulis();
+
+            $penulisNama = DB::table('buku_penulis as bp')
+                ->join('penulis as p', 'p.id', '=', 'bp.penulis_id')
+                ->where('bp.buku_id', $id)
+                ->pluck("p.$kolomPenulis")
+                ->filter()
+                ->implode(', ');
+        }
+
+        $buku->nama_kategori = $kategoriNama;
+        $buku->nama_penulis  = $penulisNama;
+
+        $eksemplarList = DB::table('eksemplar_buku')
+            ->leftJoin('rak', 'rak.id', '=', 'eksemplar_buku.rak_id')
+            ->select('eksemplar_buku.*', 'rak.nama_rak')
+            ->where('eksemplar_buku.buku_id', $id)
+            ->get();
+
+        $rakList = DB::table('rak')->select('id', 'nama_rak', 'kode_rak')->get();
+
+        return view('buku.show', compact('buku', 'eksemplarList', 'rakList'));
+    }
+
     public function bulkStore(Request $request)
     {
         $request->validate(['rows' => 'required|json']);
@@ -168,6 +268,11 @@ class BukuController extends Controller
         $kategori = DB::table('kategori')->get()
             ->mapWithKeys(fn($k) => [mb_strtolower(trim($k->$kolomKat)) => $k->id]);
 
+        $kolomPenulis = $this->kolomPenulis();
+
+        $penulis = DB::table('penulis')->get()
+            ->mapWithKeys(fn($p) => [mb_strtolower(trim($p->$kolomPenulis)) => $p->id]);
+
         $isbnAda = DB::table('buku')->pluck('isbn')
             ->map(fn($i) => mb_strtolower(trim($i)))->flip();
 
@@ -175,10 +280,10 @@ class BukuController extends Controller
         $dilewati = [];
         $seen = [];
 
-        DB::transaction(function () use ($rows, $penerbit, $kategori, $isbnAda, &$berhasil, &$dilewati, &$seen) {
+        DB::transaction(function () use ($rows, $penerbit, $kategori, $penulis, $isbnAda, &$berhasil, &$dilewati, &$seen) {
             foreach ($rows as $i => $r) {
-                $no   = $i + 1;
-                $isbn = trim($r['isbn'] ?? '');
+                $no    = $i + 1;
+                $isbn  = trim($r['isbn'] ?? '');
                 $judul = trim($r['judul'] ?? '');
                 $tahun = trim($r['tahun_terbit'] ?? '');
                 $pubId = $penerbit[mb_strtolower(trim($r['penerbit'] ?? ''))] ?? null;
@@ -220,7 +325,12 @@ class BukuController extends Controller
                     ->map(fn($n) => $kategori[mb_strtolower(trim($n))] ?? null)
                     ->filter()->all();
 
+                $penIds = collect(preg_split('/[|;]/', $r['penulis'] ?? ''))
+                    ->map(fn($n) => $penulis[mb_strtolower(trim($n))] ?? null)
+                    ->filter()->all();
+
                 $this->syncKategori($bukuId, $katIds);
+                $this->syncPenulis($bukuId, $penIds);
                 $berhasil++;
             }
         });

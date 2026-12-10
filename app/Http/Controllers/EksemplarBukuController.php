@@ -59,7 +59,7 @@ class EksemplarBukuController extends Controller
             'status' => $request->status,
         ]);
 
-        return redirect()->route('eksemplar.index')->with('success', 'Eksemplar buku berhasil ditambahkan!');
+       return back()->with('success', 'Eksemplar buku berhasil ditambahkan!');
     }
 
     public function update(Request $request, $id)
@@ -85,13 +85,13 @@ class EksemplarBukuController extends Controller
             'status' => $request->status,
         ]);
 
-        return redirect()->route('eksemplar.index')->with('success', 'Data eksemplar buku berhasil diperbarui!');
+       return back()->with('success', 'Data eksemplar buku berhasil diperbarui!');
     }
 
     public function destroy($id)
     {
         DB::table('eksemplar_buku')->where('id', $id)->delete();
 
-        return redirect()->route('eksemplar.index')->with('success', 'Eksemplar buku berhasil dihapus!');
+        return back()->with('success', 'Eksemplar buku berhasil dihapus!');
     }
 }
