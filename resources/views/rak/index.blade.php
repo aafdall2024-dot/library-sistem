@@ -310,14 +310,17 @@
             }
 
             .kt-dialog h3 {
-                margin: 0 0 .25rem;
-                font-size: 1.2rem;
+                margin: 0 0 .3rem;
+                font-size: 1.35rem;
+                font-weight: 700;
+                line-height: 1.25;
+                color: var(--ink);
             }
 
             .kt-dialog .sub {
-                margin: 0 0 1.25rem;
+                margin: 0 0 1.5rem;
                 color: var(--muted);
-                font-size: .9rem;
+                font-size: .95rem;
             }
 
             .kt-label {
@@ -393,19 +396,20 @@
                         <td class="c-id kt-id">{{ $loop->iteration }}</td>
                         <td class="c-code font-semibold text-slate-700">{{ $r->kode_rak }}</td>
                         <td class="c-name kt-name">{{ $r->nama_rak }}</td>
-                        <td class="c-desc text-slate-600">{{ $r->deskripsi_lokasi }}</td>
+                        <td class="c-desc text-slate-600">{{ $r->deskripsi_lokasi ?: '—' }}</td>
                         <td class="c-act">
                             <div class="kt-actions">
                                 <button type="button" class="kt-act edit"
                                     data-open="edit"
                                     data-id="{{ $r->id }}"
-                                    data-kode="{{ $r->kode_rak }}"
                                     data-nama="{{ $r->nama_rak }}"
                                     data-deskripsi="{{ $r->deskripsi_lokasi }}">Edit</button>
-                                <button type="button" class="kt-act del"
-                                    data-open="delete"
-                                    data-id="{{ $r->id }}"
-                                    data-nama="{{ $r->nama_rak }}">Hapus</button>
+
+                                <form action="{{ url('/admin/rak/' . $r->id) }}" method="POST" data-confirm-delete="{{ $r->nama_rak }}">
+                                    @csrf
+                                    @method('DELETE')
+                                    <button type="submit" class="kt-act del">Hapus</button>
+                                </form>
                             </div>
                         </td>
                     </tr>
@@ -434,31 +438,25 @@
 
         {{-- Modal Tambah / Edit --}}
         <dialog class="kt-dialog" id="dlgForm">
-            <form method="POST" id="formRak" action="{{ route('rak.store') }}">
+            <form method="POST" id="formRak" action="{{ route('rak.store') }}" novalidate>
                 @csrf
-                <input type="hidden" name="_method" id="fMethod" value="POST">
+                <input type="hidden" name="_method" id="fMethod" value="{{ old('_mode') === 'edit' ? 'PUT' : 'POST' }}">
                 <input type="hidden" name="_mode" id="fMode" value="{{ old('_mode', 'create') }}">
                 <input type="hidden" name="_id" id="fId" value="{{ old('_id') }}">
                 <h3 id="fTitle">Tambah Rak Baru</h3>
-                <p class="sub">Masukkan kode, nama, dan lokasi rak buku.</p>
-
-                <label class="kt-label" for="fKode">Kode Rak</label>
-                <input type="text" name="kode_rak" id="fKode" maxlength="20" required
-                    class="kt-input @error('kode_rak') is-invalid @enderror"
-                    value="{{ old('kode_rak') }}" placeholder="Contoh: RAK-A1">
-                @error('kode_rak') <p class="kt-error">{{ $message }}</p> @enderror
+                <p class="sub">isi nama dan lokasi rak.</p>
 
                 <label class="kt-label" for="fNama">Nama Rak</label>
-                <input type="text" name="nama_rak" id="fNama" maxlength="100" required
+                <input type="text" name="nama_rak" id="fNama" maxlength="100"
                     class="kt-input @error('nama_rak') is-invalid @enderror"
-                    value="{{ old('nama_rak') }}" placeholder="Contoh: Rak Buku Fiksi">
+                    value="{{ old('nama_rak') }}" placeholder="Contoh: Novel">
                 @error('nama_rak') <p class="kt-error">{{ $message }}</p> @enderror
 
-                <!-- Ubah dari type="number" ke type="text" -->
                 <label class="kt-label" for="fDeskripsi">Lokasi / Keterangan Rak</label>
                 <input type="text" name="deskripsi_lokasi" id="fDeskripsi" maxlength="150"
                     class="kt-input @error('deskripsi_lokasi') is-invalid @enderror"
-                    value="{{ old('deskripsi_lokasi') }}" placeholder="Contoh: Lantai 2 Dekat Jendela">
+                    value="{{ old('deskripsi_lokasi') }}" placeholder="Contoh: Lantai 2 Dekat Jendela (opsional)">
+                @error('deskripsi_lokasi') <p class="kt-error">{{ $message }}</p> @enderror
 
                 <div class="kt-foot">
                     <button type="button" class="kt-btn kt-btn-ghost" data-close>Batal</button>
@@ -490,7 +488,6 @@
         const dlgForm = document.getElementById('dlgForm');
         const dlgDel = document.getElementById('dlgDelete');
         const form = document.getElementById('formRak');
-        const fKode = document.getElementById('fKode');
         const fNama = document.getElementById('fNama');
         const fDesk = document.getElementById('fDeskripsi');
 
@@ -504,17 +501,15 @@
             document.getElementById('fSubmit').textContent = edit ? 'Simpan perubahan' : 'Simpan rak';
         }
 
-        function openForm(mode, id, kode, nama, deskripsi) {
+        function openForm(mode, id, nama, deskripsi) {
             setMode(mode, id);
-            fKode.value = kode || '';
             fNama.value = nama || '';
-            fDesk.value = deskripsi || '1';
+            fDesk.value = deskripsi || ''; // kosong saat tambah baru
 
-            fKode.classList.remove('is-invalid');
-            fNama.classList.remove('is-invalid');
+            [fNama, fDesk].forEach(el => el.classList.remove('is-invalid'));
             form.querySelectorAll('.kt-error').forEach(e => e.remove());
             dlgForm.showModal();
-            fKode.focus();
+            fNama.focus();
         }
 
         document.addEventListener('click', e => {
@@ -525,12 +520,11 @@
             const {
                 open,
                 id,
-                kode,
                 nama,
                 deskripsi
             } = b.dataset;
             if (open === 'create') openForm('create');
-            if (open === 'edit') openForm('edit', id, kode, nama, deskripsi);
+            if (open === 'edit') openForm('edit', id, nama, deskripsi);
             if (open === 'delete') {
                 document.getElementById('formDelete').action = base + '/' + id;
                 document.getElementById('delText').textContent = 'Rak "' + nama + '" akan dihapus permanen.';
@@ -542,6 +536,7 @@
             if (e.target === d) d.close();
         }));
 
+        // Validasi dari controller gagal: buka lagi form dengan isian & pesan error
         if (root.dataset.hasErrors === '1') {
             setMode(root.dataset.oldMode, root.dataset.oldId);
             dlgForm.showModal();

@@ -24,13 +24,7 @@ class PenulisController extends Controller
 
     public function store(Request $request)
     {
-        $request->validate([
-            'nama_penulis' => 'required|string|max:100|unique:penulis,nama_penulis',
-        ], [
-            'nama_penulis.required' => 'Nama penulis wajib diisi.',
-            'nama_penulis.max' => 'Nama penulis maksimal 100 karakter.',
-            'nama_penulis.unique' => 'Nama penulis sudah terdaftar di database.',
-        ]);
+        $request->validate($this->rules(), $this->messages());
 
         DB::table('penulis')->insert([
             'nama_penulis' => $request->nama_penulis,
@@ -43,13 +37,7 @@ class PenulisController extends Controller
 
     public function update(Request $request, $id)
     {
-        $request->validate([
-            'nama_penulis' => 'required|string|max:100|unique:penulis,nama_penulis,' . $id,
-        ], [
-            'nama_penulis.required' => 'Nama penulis wajib diisi.',
-            'nama_penulis.max' => 'Nama penulis maksimal 100 karakter.',
-            'nama_penulis.unique' => 'Nama penulis sudah terdaftar di database.',
-        ]);
+        $request->validate($this->rules($id), $this->messages());
 
         DB::table('penulis')->where('id', $id)->update([
             'nama_penulis' => $request->nama_penulis,
@@ -64,5 +52,25 @@ class PenulisController extends Controller
         DB::table('penulis')->where('id', $id)->delete();
 
         return redirect()->route('penulis.index')->with('success', 'Penulis berhasil dihapus.');
+    }
+
+    /**
+     * Aturan validasi (dipakai store & update).
+     */
+    private function rules($id = null): array
+    {
+        return [
+            'nama_penulis' => ['required', 'string', 'max:100', 'unique:penulis,nama_penulis' . ($id ? ',' . $id : '')],
+        ];
+    }
+
+    private function messages(): array
+    {
+        return [
+            'nama_penulis.required' => 'Nama penulis wajib diisi.',
+            'nama_penulis.string'   => 'Nama penulis harus berupa teks.',
+            'nama_penulis.max'      => 'Nama penulis maksimal 100 karakter.',
+            'nama_penulis.unique'   => 'Nama penulis sudah terdaftar di database.',
+        ];
     }
 }

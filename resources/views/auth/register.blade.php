@@ -4,7 +4,8 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Daftar Anggota — DalzSistem</title>
+    <title>Daftar Anggota — Perpustkaan Digital</title>
+    <link rel="icon" type="image/svg+xml" href="{{ asset('favicon.svg') }}?v=2">
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -39,13 +40,17 @@
     <!-- Pattern Titik Halus -->
     <div class="absolute inset-0 bg-[radial-gradient(#cbd5e1_1px,transparent_1px)] [background-size:24px_24px] opacity-60 pointer-events-none -z-10"></div>
 
-    <!-- Navbar Mengambang -->
-    <header class="w-full max-w-6xl mx-auto px-4 pt-6">
-        <nav class="bg-white/80 backdrop-blur-xl border border-white/80 shadow-[0_8px_30px_rgb(0,0,0,0.04)] rounded-full px-6 py-3 flex items-center justify-between">
-            <a href="{{ url('/') }}" class="flex items-center gap-2.5">
-                <span class="w-8 h-8 rounded-full bg-slate-900 text-white grid place-items-center text-sm font-bold shadow-md">L</span>
-                <span class="font-extrabold tracking-tight text-slate-900">Dalz<span class="text-blue-600">Sistem</span></span>
-            </a>
+   <!-- Navbar melayang -->
+<header class="fixed top-4 inset-x-0 z-50 px-4">
+    <nav class="max-w-5xl mx-auto h-14 pl-3 pr-2 flex items-center justify-between rounded-full bg-white/70 backdrop-blur-xl border border-white/80 shadow-lg shadow-indigo-900/5 ring-1 ring-slate-900/5">
+        <a href="#beranda" class="flex items-center gap-2.5">
+            <span class="w-8 h-8 rounded-full bg-slate-900 text-white grid place-items-center">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
+                </svg>
+            </span>
+            <span class="font-extrabold tracking-tight text-slate-900">Perpustakaan<span class="text-indigo-600">Digital</span></span>
+        </a>
 
             <div class="flex items-center gap-4 text-sm">
                 <a href="{{ url('/') }}" class="hidden sm:inline-block font-semibold text-slate-600 hover:text-slate-900 transition">Beranda</a>

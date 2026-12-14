@@ -27,6 +27,7 @@ class KategoriController extends Controller
         $data = $request->validate([
             'nama_kategori' => ['required', 'string', 'max:100', 'unique:kategori,nama_kategori'],
         ], $this->messages());
+        
 
         Kategori::create($data);
 
@@ -65,6 +66,7 @@ class KategoriController extends Controller
             'nama_kategori.required' => 'Nama kategori wajib diisi.',
             'nama_kategori.max'      => 'Nama kategori maksimal 100 karakter.',
             'nama_kategori.unique'   => 'Nama kategori sudah ada.',
+            
         ];
     }
 }

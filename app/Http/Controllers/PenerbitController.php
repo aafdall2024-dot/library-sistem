@@ -19,19 +19,12 @@ class PenerbitController extends Controller
             ->paginate(10)
             ->withQueryString();
 
-        // Diubah dari 'dashboard-penerbit' menjadi 'penerbit.index'
         return view('penerbit.index', compact('penerbit', 'q'));
     }
 
     public function store(Request $request)
     {
-        $request->validate([
-            'nama_penerbit' => 'required|string|max:100|unique:penerbit,nama_penerbit',
-        ], [
-            'nama_penerbit.required' => 'Nama penerbit wajib diisi.',
-            'nama_penerbit.max' => 'Nama penerbit maksimal 100 karakter.',
-            'nama_penerbit.unique' => 'Nama penerbit sudah terdaftar.',
-        ]);
+        $request->validate($this->rules(), $this->messages());
 
         DB::table('penerbit')->insert([
             'nama_penerbit' => $request->nama_penerbit,
@@ -44,13 +37,7 @@ class PenerbitController extends Controller
 
     public function update(Request $request, $id)
     {
-        $request->validate([
-            'nama_penerbit' => 'required|string|max:100|unique:penerbit,nama_penerbit,' . $id,
-        ], [
-            'nama_penerbit.required' => 'Nama penerbit wajib diisi.',
-            'nama_penerbit.max' => 'Nama penerbit maksimal 100 karakter.',
-            'nama_penerbit.unique' => 'Nama penerbit sudah terdaftar.',
-        ]);
+        $request->validate($this->rules($id), $this->messages());
 
         DB::table('penerbit')->where('id', $id)->update([
             'nama_penerbit' => $request->nama_penerbit,
@@ -65,5 +52,25 @@ class PenerbitController extends Controller
         DB::table('penerbit')->where('id', $id)->delete();
 
         return redirect()->route('penerbit.index')->with('success', 'Penerbit berhasil dihapus!');
+    }
+
+    /**
+     * Aturan validasi (dipakai store & update).
+     */
+    private function rules($id = null): array
+    {
+        return [
+            'nama_penerbit' => ['required', 'string', 'max:100', 'unique:penerbit,nama_penerbit' . ($id ? ',' . $id : '')],
+        ];
+    }
+
+    private function messages(): array
+    {
+        return [
+            'nama_penerbit.required' => 'Nama penerbit wajib diisi.',
+            'nama_penerbit.string'   => 'Nama penerbit harus berupa teks.',
+            'nama_penerbit.max'      => 'Nama penerbit maksimal 100 karakter.',
+            'nama_penerbit.unique'   => 'Nama penerbit sudah terdaftar.',
+        ];
     }
 }

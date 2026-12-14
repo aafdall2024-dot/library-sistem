@@ -3,22 +3,32 @@
 @section('title', $buku->judul . ' — Library Sistem')
 
 @section('content')
+<style>[x-cloak] { display: none !important; }</style>
+
+@php
+    // Validasi gagal: modal dibuka lagi dengan mode & isian terakhir
+    $gagal = $errors->any() && old('_mode');
+    $formAwal = [
+        'id'           => (string) old('_id', ''),
+        'rak_id'       => (string) old('rak_id', ''),
+        'kode_barcode' => (string) old('kode_barcode', ''),
+        'kondisi'      => (string) old('kondisi', 'baik'),
+        'status'       => (string) old('status', 'tersedia'),
+    ];
+@endphp
+
 <div class="max-w-7xl w-full mx-auto pb-12 space-y-6"
     x-data="{
-        open: false,
-        mode: 'add',
+        open: @js((bool) $gagal),
+        showErr: @js((bool) $gagal),
+        mode: @js(old('_mode', 'add')),
         base: @js(url('/admin/eksemplar')),
-        f: { id: '', rak_id: '', kode_barcode: '', kondisi: 'baik', status: 'tersedia' },
-        delOpen: false,
-        delId: '',
-        delNama: '',
-        openAdd() { this.mode = 'add'; this.f = { id: '', rak_id: '', kode_barcode: '', kondisi: 'baik', status: 'tersedia' }; this.open = true; },
-        openEdit(d) { this.mode = 'edit'; this.f = { ...d }; this.open = true; },
-        openDel(id, nama) { this.delId = id; this.delNama = nama; this.delOpen = true; },
+        f: @js($formAwal),
+        openAdd() { this.mode = 'add'; this.showErr = false; this.f = { id: '', rak_id: '', kode_barcode: '', kondisi: 'baik', status: 'tersedia' }; this.open = true; },
+        openEdit(d) { this.mode = 'edit'; this.showErr = false; this.f = { ...d }; this.open = true; },
         get action() { return this.mode === 'add' ? this.base : this.base + '/' + this.f.id; }
     }"
-    @keydown.escape.window="open = false; delOpen = false"
-    x-init="@if($errors->any()) open = true; @endif">
+    @keydown.escape.window="open = false">
 
     <a href="{{ url('/admin/buku') }}" class="inline-flex items-center gap-2 text-sm font-semibold text-slate-600 hover:text-[#0a2a63]">
         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/></svg>
@@ -30,11 +40,6 @@
     @endif
     @if(session('error'))
     <div role="alert" class="rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">{{ session('error') }}</div>
-    @endif
-    @if($errors->any())
-    <div role="alert" class="rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
-        <ul class="list-disc list-inside">@foreach($errors->all() as $err)<li>{{ $err }}</li>@endforeach</ul>
-    </div>
     @endif
 
     {{-- ===== Detail buku ===== --}}
@@ -52,13 +57,13 @@
 
                 <dl class="mt-5 grid grid-cols-[8rem_1fr] gap-y-3 text-sm">
                     <dt class="text-slate-500">Penulis</dt>
-                    <dd class="font-medium text-slate-900">: {{ $buku->nama_penulis ?? '-' }}</dd>
+                    <dd class="font-medium text-slate-900">: {{ $buku->nama_penulis ?: '-' }}</dd>
 
                     <dt class="text-slate-500">Penerbit</dt>
-                    <dd class="font-medium text-slate-900">: {{ $buku->nama_penerbit ?? '-' }}</dd>
+                    <dd class="font-medium text-slate-900">: {{ $buku->nama_penerbit ?: '-' }}</dd>
 
                     <dt class="text-slate-500">Kategori</dt>
-                    <dd class="font-medium text-slate-900">: {{ $buku->nama_kategori ?? '-' }}</dd>
+                    <dd class="font-medium text-slate-900">: {{ $buku->nama_kategori ?: '-' }}</dd>
 
                     <dt class="text-slate-500">Tahun terbit</dt>
                     <dd class="font-medium text-slate-900">: {{ $buku->tahun_terbit }}</dd>
@@ -110,14 +115,18 @@
                         <td class="py-3.5 px-6 font-mono font-semibold text-slate-800">{{ $e->kode_barcode }}</td>
                         <td class="py-3.5 px-6"><span class="inline-flex rounded-full px-3 py-1 text-xs font-bold {{ $kondisiCls }}">{{ ucfirst($e->kondisi) }}</span></td>
                         <td class="py-3.5 px-6"><span class="inline-flex rounded-full px-3 py-1 text-xs font-bold {{ $statusCls }}">{{ ucfirst($e->status) }}</span></td>
-                        <td class="py-3.5 px-6 text-slate-700">{{ $e->nama_rak }}</td>
+                        <td class="py-3.5 px-6 text-slate-700">{{ $e->nama_rak ?? '-' }}</td>
                         <td class="py-3.5 px-6">
                             <div class="flex items-center justify-end gap-4">
                                 <button type="button"
                                     @click="openEdit(@js(['id' => (string) $e->id, 'rak_id' => (string) $e->rak_id, 'kode_barcode' => (string) $e->kode_barcode, 'kondisi' => $e->kondisi, 'status' => $e->status]))"
                                     class="text-sm font-semibold text-[#0a2a63] hover:underline underline-offset-4">Edit</button>
-                                <button type="button" @click="openDel('{{ $e->id }}', @js($e->kode_barcode))"
-                                    class="text-sm font-semibold text-rose-600 hover:underline underline-offset-4">Hapus</button>
+
+                                <form action="{{ url('/admin/eksemplar/' . $e->id) }}" method="POST" data-confirm-delete="{{ $e->kode_barcode }}">
+                                    @csrf
+                                    @method('DELETE')
+                                    <button type="submit" class="text-sm font-semibold text-rose-600 hover:underline underline-offset-4">Hapus</button>
+                                </form>
                             </div>
                         </td>
                     </tr>
@@ -138,49 +147,55 @@
     <div x-show="open" x-cloak class="fixed inset-0 z-50 flex items-center justify-center p-4" role="dialog" aria-modal="true">
         <div class="absolute inset-0 bg-slate-900/50 backdrop-blur-sm" @click="open = false"></div>
         <div class="relative w-full max-w-md bg-white rounded-2xl shadow-2xl p-6">
-            <form :action="action" method="POST">
+            <form :action="action" method="POST" novalidate>
                 @csrf
                 <template x-if="mode === 'edit'"><input type="hidden" name="_method" value="PUT"></template>
+                <input type="hidden" name="_mode" :value="mode">
+                <input type="hidden" name="_id" :value="f.id">
                 <input type="hidden" name="buku_id" value="{{ $buku->id }}">
-                <input type="hidden" name="redirect_buku" value="{{ $buku->id }}">
 
                 <h3 class="text-lg font-bold text-slate-900" x-text="mode === 'add' ? 'Tambah eksemplar' : 'Ubah eksemplar'"></h3>
                 <p class="text-sm text-slate-500 mb-4">{{ $buku->judul }}</p>
+                @error('buku_id') <p x-show="showErr" class="mb-3 text-xs text-rose-600">{{ $message }}</p> @enderror
 
                 <div class="space-y-3">
                     <div>
                         <label for="e-barcode" class="block text-sm font-medium text-slate-700 mb-1.5">Kode eksemplar</label>
-                        <input id="e-barcode" type="text" name="kode_barcode" x-model="f.kode_barcode" maxlength="50" required placeholder="EKS-0001"
+                        <input id="e-barcode" type="text" name="kode_barcode" x-model="f.kode_barcode" placeholder="EKS-0001"
                             class="w-full rounded-lg border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:border-[#0a2a63] focus:ring-4 focus:ring-blue-900/10">
+                        @error('kode_barcode') <p x-show="showErr" class="mt-1 text-xs text-rose-600">{{ $message }}</p> @enderror
                     </div>
                     <div>
                         <label for="e-rak" class="block text-sm font-medium text-slate-700 mb-1.5">Rak buku</label>
-                        <select id="e-rak" name="rak_id" x-model="f.rak_id" required
+                        <select id="e-rak" name="rak_id" x-model="f.rak_id"
                             class="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm focus:outline-none focus:border-[#0a2a63] focus:ring-4 focus:ring-blue-900/10">
                             <option value="">Pilih rak</option>
                             @foreach($rakList as $r)
                             <option value="{{ $r->id }}">{{ $r->kode_rak }} - {{ $r->nama_rak }}</option>
                             @endforeach
                         </select>
+                        @error('rak_id') <p x-show="showErr" class="mt-1 text-xs text-rose-600">{{ $message }}</p> @enderror
                     </div>
                     <div class="grid grid-cols-2 gap-3">
                         <div>
                             <label for="e-kondisi" class="block text-sm font-medium text-slate-700 mb-1.5">Kondisi</label>
-                            <select id="e-kondisi" name="kondisi" x-model="f.kondisi" required
+                            <select id="e-kondisi" name="kondisi" x-model="f.kondisi"
                                 class="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm focus:outline-none focus:border-[#0a2a63] focus:ring-4 focus:ring-blue-900/10">
                                 <option value="baik">Baik</option>
                                 <option value="rusak">Rusak</option>
                                 <option value="hilang">Hilang</option>
                             </select>
+                            @error('kondisi') <p x-show="showErr" class="mt-1 text-xs text-rose-600">{{ $message }}</p> @enderror
                         </div>
                         <div>
                             <label for="e-status" class="block text-sm font-medium text-slate-700 mb-1.5">Status</label>
-                            <select id="e-status" name="status" x-model="f.status" required
+                            <select id="e-status" name="status" x-model="f.status"
                                 class="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm focus:outline-none focus:border-[#0a2a63] focus:ring-4 focus:ring-blue-900/10">
                                 <option value="tersedia">Tersedia</option>
                                 <option value="dipinjam">Dipinjam</option>
                                 <option value="diproses">Diproses</option>
                             </select>
+                            @error('status') <p x-show="showErr" class="mt-1 text-xs text-rose-600">{{ $message }}</p> @enderror
                         </div>
                     </div>
                 </div>
@@ -189,23 +204,6 @@
                     <button type="button" @click="open = false" class="rounded-lg border border-slate-300 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50">Batal</button>
                     <button type="submit" class="rounded-lg bg-[#0a2a63] hover:bg-[#071d46] px-5 py-2.5 text-sm font-semibold text-white"
                         x-text="mode === 'add' ? 'Simpan eksemplar' : 'Simpan perubahan'"></button>
-                </div>
-            </form>
-        </div>
-    </div>
-
-    {{-- ===== Modal hapus ===== --}}
-    <div x-show="delOpen" x-cloak class="fixed inset-0 z-50 flex items-center justify-center p-4" role="dialog" aria-modal="true">
-        <div class="absolute inset-0 bg-slate-900/50 backdrop-blur-sm" @click="delOpen = false"></div>
-        <div class="relative w-full max-w-sm bg-white rounded-2xl shadow-2xl p-6">
-            <form :action="base + '/' + delId" method="POST">
-                @csrf @method('DELETE')
-                <input type="hidden" name="redirect_buku" value="{{ $buku->id }}">
-                <h3 class="text-lg font-bold text-slate-900">Hapus eksemplar?</h3>
-                <p class="mt-1 text-sm text-slate-500">Eksemplar <b x-text="delNama"></b> akan dihapus permanen.</p>
-                <div class="mt-6 flex justify-end gap-3">
-                    <button type="button" @click="delOpen = false" class="rounded-lg border border-slate-300 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50">Batal</button>
-                    <button type="submit" class="rounded-lg bg-rose-600 hover:bg-rose-700 px-5 py-2.5 text-sm font-semibold text-white">Hapus</button>
                 </div>
             </form>
         </div>

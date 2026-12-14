@@ -16,7 +16,7 @@ class BukuController extends Controller
                 'buku.*',
                 'penerbit.nama_penerbit',
                 DB::raw("(SELECT COUNT(*) FROM eksemplar_buku WHERE eksemplar_buku.buku_id = buku.id) as total_eksemplar"),
-               DB::raw("(SELECT COUNT(*) FROM eksemplar_buku WHERE eksemplar_buku.buku_id = buku.id AND LOWER(eksemplar_buku.status) = 'tersedia' AND LOWER(eksemplar_buku.kondisi) = 'baik') as stok_tersedia"),
+                DB::raw("(SELECT COUNT(*) FROM eksemplar_buku WHERE eksemplar_buku.buku_id = buku.id AND LOWER(eksemplar_buku.status) = 'tersedia' AND LOWER(eksemplar_buku.kondisi) = 'baik') as stok_tersedia"),
                 // Id kategori tiap buku (dipisah koma) dari tabel buku_kategori
                 DB::raw("(SELECT GROUP_CONCAT(bk.kategori_id) FROM buku_kategori bk WHERE bk.buku_id = buku.id) as kategori_ids"),
                 // Id penulis tiap buku (dipisah koma) dari tabel buku_penulis
@@ -44,19 +44,69 @@ class BukuController extends Controller
         return view('buku.index', compact('bukuList', 'penerbitList', 'kategoriList', 'penulisList'));
     }
 
+    /**
+     * Aturan validasi form buku (dipakai store & update).
+     * Ubah 'nullable' jadi 'required' kalau kolom itu memang wajib diisi.
+     */
+    private function rules($id = null): array
+    {
+        return [
+            'isbn'             => ['required', 'string', 'max:50', 'unique:buku,isbn' . ($id ? ',' . $id : '')],
+            'judul'            => ['required', 'string', 'max:255'],
+            'publisher_id'     => ['required', 'integer', 'exists:penerbit,id'],
+            'kategori_ids'     => ['required', 'array', 'min:1'],
+            'kategori_ids.*'   => ['integer', 'exists:kategori,id'],
+            'penulis_ids'      => ['required', 'array', 'min:1'],
+            'penulis_ids.*'    => ['integer', 'exists:penulis,id'],
+            'tahun_terbit'     => ['required', 'integer', 'digits:4'],
+            'edisi'            => ['nullable', 'string', 'max:50'],
+            'bahasa'           => ['nullable', 'string', 'max:50'],
+            'jumlah_halaman'   => ['required', 'integer', 'min:1'],
+            'deskripsi'        => ['nullable', 'string'],
+            'cover'            => ['nullable', 'image', 'mimes:jpeg,png,jpg,webp', 'max:2048'],
+        ];
+    }
+
+    private function messages(): array
+    {
+        return [
+            'required'       => ':attribute wajib diisi.',
+            'string'         => ':attribute harus berupa teks.',
+            'integer'        => ':attribute harus berupa angka.',
+            'digits'         => ':attribute harus terdiri dari :digits digit.',
+            'max.string'     => ':attribute maksimal :max karakter.',
+            'max.file'       => ':attribute maksimal :max KB.',
+            'min.array'      => 'Pilih minimal :min :attribute.',
+            'min.numeric'    => ':attribute minimal :min.',
+            'unique'         => ':attribute sudah terdaftar.',
+            'exists'         => ':attribute yang dipilih tidak valid.',
+            'image'          => ':attribute harus berupa gambar.',
+            'mimes'          => ':attribute harus berformat jpeg, png, jpg, atau webp.',
+        ];
+    }
+
+    private function attributes(): array
+    {
+        return [
+            'isbn'           => 'Nomor ISBN',
+            'judul'          => 'Judul',
+            'publisher_id'   => 'Penerbit',
+            'kategori_ids'   => 'kategori',
+            'kategori_ids.*' => 'Kategori',
+            'penulis_ids'    => 'penulis',
+            'penulis_ids.*'  => 'Penulis',
+            'tahun_terbit'   => 'Tahun terbit',
+            'edisi'          => 'Edisi',
+            'bahasa'         => 'Bahasa',
+            'jumlah_halaman' => 'Jumlah halaman',
+            'deskripsi'      => 'Deskripsi',
+            'cover'          => 'Cover',
+        ];
+    }
+
     public function store(Request $request)
     {
-        $request->validate([
-            'isbn' => 'required|string|max:50|unique:buku,isbn',
-            'judul' => 'required|string|max:255',
-            'tahun_terbit' => 'required|integer',
-            'publisher_id' => 'required|integer',
-            'cover' => 'nullable|image|mimes:jpeg,png,jpg,webp|max:2048',
-            'kategori_ids' => 'nullable|array',
-            'kategori_ids.*' => 'integer',
-            'penulis_ids' => 'nullable|array',
-            'penulis_ids.*' => 'integer',
-        ]);
+        $request->validate($this->rules(), $this->messages(), $this->attributes());
 
         $coverPath = null;
 
@@ -79,8 +129,8 @@ class BukuController extends Controller
                 'jumlah_halaman' => $request->jumlah_halaman,
                 'cover' => $coverPath,
                 'publisher_id' => $request->publisher_id,
-                'total_stok' => 0,       // Ditambahkan untuk menghindari error database
-                'stok_tersedia' => 0,    // Ditambahkan untuk menghindari error database
+                'total_stok' => 0,
+                'stok_tersedia' => 0,
             ]);
 
             $this->syncKategori($bukuId, $request->input('kategori_ids', []));
@@ -92,17 +142,7 @@ class BukuController extends Controller
 
     public function update(Request $request, $id)
     {
-        $request->validate([
-            'isbn' => 'required|string|max:50|unique:buku,isbn,' . $id,
-            'judul' => 'required|string|max:255',
-            'tahun_terbit' => 'required|integer',
-            'publisher_id' => 'required|integer',
-            'cover' => 'nullable|image|mimes:jpeg,png,jpg,webp|max:2048',
-            'kategori_ids' => 'nullable|array',
-            'kategori_ids.*' => 'integer',
-            'penulis_ids' => 'nullable|array',
-            'penulis_ids.*' => 'integer',
-        ]);
+        $request->validate($this->rules($id), $this->messages(), $this->attributes());
 
         $data = [
             'isbn' => $request->isbn,
@@ -138,6 +178,11 @@ class BukuController extends Controller
         if (DB::table('eksemplar_buku')->where('buku_id', $id)->exists()) {
             return redirect()->route('buku.index')
                 ->withErrors(['hapus' => 'Buku masih punya eksemplar. Hapus eksemplarnya dulu.']);
+        }
+
+        if (DB::table('berkas_digital')->where('buku_id', $id)->exists()) {
+            return redirect()->route('buku.index')
+                ->withErrors(['hapus' => 'Buku masih punya berkas digital. Hapus berkas digitalnya dulu.']);
         }
 
         DB::transaction(function () use ($id) {
@@ -246,7 +291,13 @@ class BukuController extends Controller
 
     public function bulkStore(Request $request)
     {
-        $request->validate(['rows' => 'required|json']);
+        $request->validate(
+            ['rows' => 'required|json'],
+            [
+                'rows.required' => 'Tidak ada data yang bisa disimpan.',
+                'rows.json'     => 'Format data tempelan tidak valid.',
+            ]
+        );
 
         $rows = json_decode($request->rows, true);
 

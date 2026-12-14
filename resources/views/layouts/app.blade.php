@@ -6,6 +6,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>@yield('title', 'Dashboard') — Library Sistem</title>
+    <link rel="icon" type="image/svg+xml" href="{{ asset('favicon.svg') }}?v=2">
     <script src="https://cdn.tailwindcss.com"></script>
     <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -161,50 +162,53 @@
 <body class="bg-slate-50 text-slate-800 antialiased flex h-screen overflow-hidden">
 
     @php
-        // Daftar menu: label, url, pola route untuk status aktif, path ikon (heroicons outline)
-        $menus = [
-            ['Dashboard',   url('/dashboard/admin'),      ['dashboard/admin*', 'admin/dashboard*'], 'M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z'],
-            ['Data Buku',   route('buku.index'),          ['admin/buku*'],      'M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253'],
-            ['Kategori',    url('/admin/kategori'),       ['admin/kategori*'],  'M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z'],
-            ['Penulis',     url('/admin/penulis'),        ['admin/penulis*'],   'M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z'],
-            ['Penerbit',    url('/admin/penerbit'),       ['admin/penerbit*'],  'M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4'],
-            ['Rak Buku',    url('/admin/rak'),            ['admin/rak*'],       'M4 6h16M4 10h16M4 14h16M4 18h16'],
-            ['Peminjaman',  url('/admin/peminjaman'),     ['admin/peminjaman*'],'M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4'],
-            ['File Digital',url('/admin/file-digital'),   ['admin/file-digital*'],'M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z'],
-            ['Data Anggota',url('/admin/anggota'),        ['admin/anggota*'],   'M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z'],
-            ['Data Pengguna',url('/admin/pengguna'),      ['admin/pengguna*'],  'M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z'],
-            ['Laporan',     url('/admin/laporan'),        ['admin/laporan*'],   'M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z'],
-        ];
+    // Daftar menu: label, url, pola route untuk status aktif, path ikon (heroicons outline)
+    $menus = [
+    ['Dashboard', url('/dashboard/admin'), ['dashboard/admin*', 'admin/dashboard*'], 'M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z'],
+    ['Data Buku', route('buku.index'), ['admin/buku*'], 'M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253'],
+    ['Kategori', url('/admin/kategori'), ['admin/kategori*'], 'M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z'],
+    ['Penulis', url('/admin/penulis'), ['admin/penulis*'], 'M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z'],
+    ['Penerbit', url('/admin/penerbit'), ['admin/penerbit*'], 'M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4'],
+    ['Rak Buku', url('/admin/rak'), ['admin/rak*'], 'M4 6h16M4 10h16M4 14h16M4 18h16'],
+    ['Peminjaman', url('/admin/peminjaman'), ['admin/peminjaman', 'admin/peminjaman/create*', 'admin/peminjaman/*/edit*'], 'M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4'],
+    ['Pengembalian', url('/admin/pengembalian'), ['admin/pengembalian*', 'admin/peminjaman/*/kembali*'], 'M3 10h10a8 8 0 018 8v2M3 10l6 6m-6-6l6-6'],
+    ['File Digital',url('/admin/file-digital'), ['admin/file-digital*'],'M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z'],
+    ['Data Anggota',url('/admin/anggota'), ['admin/anggota*'], 'M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z'],
+    ['Data Pengguna',url('/admin/pengguna'), ['admin/pengguna*'], 'M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z'],
+    ['Laporan', url('/admin/laporan'), ['admin/laporan*'], 'M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z'],
+    ];
     @endphp
 
     <!-- Sidebar -->
     <aside class="w-64 h-screen sticky top-0 flex flex-col bg-gradient-to-b from-[#232850] to-[#0e1129] z-40 shadow-xl">
 
-        <!-- Header / Logo -->
-        <div class="px-5 py-5 flex items-center gap-3 flex-shrink-0">
-            <div class="w-10 h-10 rounded-xl bg-white/15 ring-1 ring-white/20 flex items-center justify-center text-white font-extrabold text-lg">
-                D
-            </div>
-            <div class="leading-tight">
-                <p class="font-extrabold text-white text-base tracking-wide">DalzSistem</p>
-                <p class="text-[11px] text-indigo-200/70 font-medium">Panel Pengelola</p>
-            </div>
-        </div>
+       <!-- Header / Logo -->
+<div class="px-5 py-5 flex items-center gap-3 flex-shrink-0">
+    <div class="w-10 h-10 rounded-xl bg-white/15 ring-1 ring-white/20 flex items-center justify-center text-white">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
+        </svg>
+    </div>
+    <div class="leading-tight">
+        <p class="font-extrabold text-white text-base tracking-wide">perpustakaan</p>
+        <p class="text-[11px] text-indigo-200/70 font-medium">Panel Pengelola</p>
+    </div>
+</div>
 
         <!-- Menu -->
         <nav class="flex-1 overflow-y-auto no-scrollbar px-3 pb-3 space-y-0.5 text-[13.5px] font-medium">
             @foreach ($menus as [$label, $href, $patterns, $icon])
-                @php $active = Request::is(...$patterns); @endphp
-                <a href="{{ $href }}"
-                    class="flex items-center gap-3 px-3.5 py-2 rounded-xl transition-all duration-200
+            @php $active = Request::is(...$patterns); @endphp
+            <a href="{{ $href }}"
+                class="flex items-center gap-3 px-3.5 py-2 rounded-xl transition-all duration-200
                     {{ $active
                         ? 'bg-blue-500 text-white font-semibold shadow-lg shadow-blue-600/40'
                         : 'text-indigo-100/75 hover:bg-white/10 hover:text-white' }}">
-                    <svg class="w-[18px] h-[18px] flex-shrink-0 {{ $active ? 'text-white' : 'text-indigo-200/70' }}" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="{{ $icon }}" />
-                    </svg>
-                    <span>{{ $label }}</span>
-                </a>
+                <svg class="w-[18px] h-[18px] flex-shrink-0 {{ $active ? 'text-white' : 'text-indigo-200/70' }}" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="{{ $icon }}" />
+                </svg>
+                <span>{{ $label }}</span>
+            </a>
             @endforeach
         </nav>
 
@@ -242,6 +246,7 @@
         <main class="p-8 space-y-6 max-w-7xl w-full mx-auto">
             @yield('content')
         </main>
+        @include('partials.konfirmasi-hapus')
     </div>
 
     @stack('scripts')

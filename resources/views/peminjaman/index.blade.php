@@ -88,7 +88,6 @@
                         <th scope="col" class="py-3 px-5">Pinjam</th>
                         <th scope="col" class="py-3 px-5">Jatuh tempo</th>
                         <th scope="col" class="py-3 px-5">Status</th>
-                        <th scope="col" class="py-3 px-5">Aksi</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-100">
@@ -127,30 +126,10 @@
                                 <span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-indigo-50 text-indigo-700">Aktif</span>
                             @endif
                         </td>
-                        <td class="py-3.5 px-5">
-                            @if($p->status === 'Aktif')
-                                <a href="{{ route('peminjaman.kembali.form', $p->id) }}"
-                                   class="inline-flex rounded-lg bg-indigo-50 hover:bg-indigo-100 px-3 py-1.5 text-xs font-semibold text-indigo-700 transition">Kembalikan</a>
-                            @endif
-
-                            @php $dn = ($denda ?? collect())[$p->id] ?? null; @endphp
-                            @if($dn)
-                                <p class="mt-1.5 text-xs {{ $dn->status === 'LUNAS' ? 'text-emerald-700' : 'text-rose-700' }}">
-                                    Denda Rp {{ number_format($dn->jumlah_denda, 0, ',', '.') }}
-                                    · {{ $dn->status === 'LUNAS' ? 'Lunas' : 'Belum bayar' }}
-                                </p>
-                                @if($dn->status === 'BELUM_BAYAR')
-                                <form method="POST" action="{{ route('peminjaman.denda.lunas', $p->id) }}" class="mt-1.5">
-                                    @csrf
-                                    <button type="submit" class="rounded-lg bg-emerald-50 hover:bg-emerald-100 px-3 py-1.5 text-xs font-semibold text-emerald-700 transition">Tandai lunas</button>
-                                </form>
-                                @endif
-                            @endif
-                        </td>
                     </tr>
                 @empty
                     <tr>
-                        <td colspan="7" class="py-14 text-center">
+                        <td colspan="6" class="py-14 text-center">
                             <p class="font-semibold text-slate-900">{{ $q || $status ? 'Transaksi tidak ditemukan' : 'Belum ada peminjaman' }}</p>
                             <p class="mt-1 text-sm text-slate-500">{{ $q || $status ? 'Coba kata kunci atau filter lain.' : 'Klik “Catat Peminjaman” untuk transaksi pertama.' }}</p>
                         </td>

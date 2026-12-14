@@ -3,14 +3,21 @@
 @section('title', 'Manajemen Penulis — Library Sistem')
 
 @section('content')
-<div class="space-y-6 max-w-7xl w-full mx-auto" x-data="{ 
-    openAddModal: false, 
-    openEditModal: false, 
-    editData: { 
-        id: '', 
-        nama_penulis: '' 
-    } 
-}">
+@php
+// Validasi gagal: tentukan modal mana yang harus dibuka lagi
+$gagal = $errors->has('nama_penulis');
+$modeLama = old('_mode');
+@endphp
+
+<div class="space-y-6 max-w-7xl w-full mx-auto" x-data="{
+    openAddModal: @js($gagal && $modeLama === 'add'),
+    openEditModal: @js($gagal && $modeLama === 'edit'),
+    editData: @js([
+        'id' => $modeLama === 'edit' ? (string) old('_id', '') : '',
+        'nama_penulis' => $modeLama === 'edit' ? (string) old('nama_penulis', '') : '',
+    ])
+}"
+    @keydown.escape.window="openAddModal = false; openEditModal = false">
 
     <!-- Alert Success -->
     @if(session('success'))
@@ -50,7 +57,7 @@
     <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
         <div class="px-6 py-4 border-b border-slate-100 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
             <h4 class="font-bold text-slate-800 text-xs tracking-wider uppercase">DAFTAR DATA PENULIS</h4>
-            
+
             <!-- Search Bar -->
             <form method="GET" action="{{ route('penulis.index') }}" class="flex items-center gap-2 w-full sm:w-auto">
                 <input type="text" name="q" value="{{ $q ?? '' }}" placeholder="Cari nama penulis..." class="px-4 py-2 text-sm rounded-xl border border-slate-200 focus:ring-2 focus:ring-indigo-500 focus:outline-none w-full sm:w-64">
@@ -78,21 +85,18 @@
                     <tr class="hover:bg-slate-50/50 transition-all">
                         <td class="py-4 px-6 font-semibold text-indigo-600">{{ $loop->iteration }}</td>
                         <td class="py-4 px-6 font-semibold text-slate-900">{{ $p->nama_penulis }}</td>
-                        <td class="py-4 px-6 text-slate-500 text-xs">{{ optional(\Carbon\Carbon::parse($p->created_at))->translatedFormat('d M Y, H:i') ?? '-' }}</td>
-                        <td class="py-4 px-6 text-slate-500 text-xs">{{ optional(\Carbon\Carbon::parse($p->updated_at))->diffForHumans() ?? '-' }}</td>
+                        <td class="py-4 px-6 text-slate-500 text-xs">{{ $p->created_at ? \Carbon\Carbon::parse($p->created_at)->translatedFormat('d M Y, H:i') : '-' }}</td>
+                        <td class="py-4 px-6 text-slate-500 text-xs">{{ $p->updated_at ? \Carbon\Carbon::parse($p->updated_at)->diffForHumans() : '-' }}</td>
                         <td class="py-4 px-6 text-right space-x-2">
                             <!-- Tombol Edit -->
                             <button type="button"
-                                @click="openEditModal = true; editData = { 
-                                        id: '{{ $p->id }}', 
-                                        nama_penulis: '{{ addslashes($p->nama_penulis) }}' 
-                                    }"
+                                @click="editData = @js(['id' => (string) $p->id, 'nama_penulis' => (string) $p->nama_penulis]); openEditModal = true"
                                 class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-50 text-amber-600 hover:bg-amber-100 font-semibold text-xs transition-all">
                                 Edit
                             </button>
 
                             <!-- Tombol Hapus -->
-                            <form action="{{ route('penulis.destroy', $p->id) }}" method="POST" class="inline-block" onsubmit="return confirm('Apakah kamu yakin ingin menghapus penulis ini?')">
+                            <form action="{{ route('penulis.destroy', $p->id) }}" method="POST" class="inline-block" data-confirm-delete="{{ $p->nama_penulis }}">
                                 @csrf
                                 @method('DELETE')
                                 <button type="submit" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-rose-50 text-rose-600 hover:bg-rose-100 font-semibold text-xs transition-all">
@@ -116,15 +120,15 @@
             <span>Halaman {{ $penulis->currentPage() }} dari {{ $penulis->lastPage() }}</span>
             <div class="flex gap-2">
                 @if ($penulis->onFirstPage())
-                    <span class="px-3 py-1 rounded-lg bg-slate-100 text-slate-400 cursor-not-allowed">Sebelumnya</span>
+                <span class="px-3 py-1 rounded-lg bg-slate-100 text-slate-400 cursor-not-allowed">Sebelumnya</span>
                 @else
-                    <a href="{{ $penulis->previousPageUrl() }}" class="px-3 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium transition-all">Sebelumnya</a>
+                <a href="{{ $penulis->previousPageUrl() }}" class="px-3 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium transition-all">Sebelumnya</a>
                 @endif
 
                 @if ($penulis->hasMorePages())
-                    <a href="{{ $penulis->nextPageUrl() }}" class="px-3 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium transition-all">Berikutnya</a>
+                <a href="{{ $penulis->nextPageUrl() }}" class="px-3 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium transition-all">Berikutnya</a>
                 @else
-                    <span class="px-3 py-1 rounded-lg bg-slate-100 text-slate-400 cursor-not-allowed">Berikutnya</span>
+                <span class="px-3 py-1 rounded-lg bg-slate-100 text-slate-400 cursor-not-allowed">Berikutnya</span>
                 @endif
             </div>
         </div>
@@ -139,19 +143,22 @@
                 <button type="button" @click="openAddModal = false" class="text-slate-400 hover:text-slate-600 p-1 rounded-full hover:bg-slate-100">✕</button>
             </div>
 
-            <form action="{{ route('penulis.store') }}" method="POST" class="space-y-4">
+            <form action="{{ route('penulis.store') }}" method="POST" class="space-y-4" novalidate>
                 @csrf
+                <input type="hidden" name="_mode" value="add">
                 <div>
                     <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Nama Penulis</label>
-                    <input type="text" name="nama_penulis" required placeholder="Contoh: Tere Liye" class="w-full px-4 py-3 rounded-xl border border-slate-200 focus:ring-2 focus:ring-indigo-500 focus:outline-none text-sm @error('nama_penulis') border-rose-500 @enderror" value="{{ old('nama_penulis') }}">
-                    @error('nama_penulis')
-                        <p class="text-rose-500 text-xs mt-1">{{ $message }}</p>
-                    @enderror
+                    <input type="text" name="nama_penulis" placeholder="Contoh: Tere Liye"
+                        class="w-full px-4 py-3 rounded-xl border {{ $gagal && $modeLama === 'add' ? 'border-rose-500' : 'border-slate-200' }} focus:ring-2 focus:ring-indigo-500 focus:outline-none text-sm"
+                        value="{{ $modeLama === 'add' ? old('nama_penulis') : '' }}">
+                    @if($gagal && $modeLama === 'add')
+                    <p class="text-rose-500 text-xs mt-1">{{ $errors->first('nama_penulis') }}</p>
+                    @endif
                 </div>
 
                 <div class="pt-4 flex items-center justify-end gap-3">
                     <button type="button" @click="openAddModal = false" class="px-5 py-2.5 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 font-semibold text-sm">Batal</button>
-                    <button type="submit" class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-sm shadow-lg shadow-indigo-600/25">Simpan ke Database</button>
+                    <button type="submit" class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-sm shadow-lg shadow-indigo-600/25">Simpan Penulis</button>
                 </div>
             </form>
         </div>
@@ -165,12 +172,18 @@
                 <button type="button" @click="openEditModal = false" class="text-slate-400 hover:text-slate-600 p-1 rounded-full hover:bg-slate-100">✕</button>
             </div>
 
-            <form :action="'{{ url('/admin/penulis') }}/' + editData.id" method="POST" class="space-y-4">
+            <form :action="@js(url('/admin/penulis')) + '/' + editData.id" method="POST" class="space-y-4" novalidate>
                 @csrf
                 @method('PUT')
+                <input type="hidden" name="_mode" value="edit">
+                <input type="hidden" name="_id" :value="editData.id">
                 <div>
                     <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Nama Penulis</label>
-                    <input type="text" name="nama_penulis" x-model="editData.nama_penulis" required class="w-full px-4 py-3 rounded-xl border border-slate-200 focus:ring-2 focus:ring-indigo-500 focus:outline-none text-sm">
+                    <input type="text" name="nama_penulis" x-model="editData.nama_penulis"
+                        class="w-full px-4 py-3 rounded-xl border {{ $gagal && $modeLama === 'edit' ? 'border-rose-500' : 'border-slate-200' }} focus:ring-2 focus:ring-indigo-500 focus:outline-none text-sm">
+                    @if($gagal && $modeLama === 'edit')
+                    <p class="text-rose-500 text-xs mt-1">{{ $errors->first('nama_penulis') }}</p>
+                    @endif
                 </div>
 
                 <div class="pt-4 flex items-center justify-end gap-3">

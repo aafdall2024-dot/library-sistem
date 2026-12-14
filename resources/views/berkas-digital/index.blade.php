@@ -409,10 +409,12 @@
                                     data-format="{{ $b->file_format }}"
                                     data-ukuran="{{ $b->ukuran_berkas }}"
                                     data-lokasi="{{ $b->lokasi_berkas }}">Edit</button>
-                                <button type="button" class="kt-act del"
-                                    data-open="delete"
-                                    data-id="{{ $b->id }}"
-                                    data-nama="berkas ID #{{ $b->id }}">Hapus</button>
+
+                                <form action="{{ url('/admin/file-digital/' . $b->id) }}" method="POST" data-confirm-delete="Berkas {{ $b->judul_buku ?? 'ID #' . $b->id }}">
+                                    @csrf
+                                    @method('DELETE')
+                                    <button type="submit" class="kt-act del">Hapus</button>
+                                </form>
                             </div>
                         </td>
                     </tr>
@@ -441,19 +443,19 @@
 
         {{-- Modal Tambah / Edit dengan dukungan Upload File --}}
         <dialog class="kt-dialog" id="dlgForm">
-            <form method="POST" id="formBerkas" action="{{ route('file-digital.store') }}" enctype="multipart/form-data">
+            <form method="POST" id="formBerkas" action="{{ route('file-digital.store') }}" enctype="multipart/form-data" novalidate>
                 @csrf
-                <input type="hidden" name="_method" id="fMethod" value="POST">
+                <input type="hidden" name="_method" id="fMethod" value="{{ old('_mode') === 'edit' ? 'PUT' : 'POST' }}">
                 <input type="hidden" name="_mode" id="fMode" value="{{ old('_mode', 'create') }}">
                 <input type="hidden" name="_id" id="fId" value="{{ old('_id') }}">
                 <h3 id="fTitle">Tambah Berkas Baru</h3>
                 <p class="sub">Pilih buku dan unggah dokumen digital (PDF, EPUB, MOBI).</p>
 
                 <label class="kt-label" for="fBuku">Judul Buku</label>
-                <select name="buku_id" id="fBuku" required class="kt-input @error('buku_id') is-invalid @enderror">
+                <select name="buku_id" id="fBuku" class="kt-input @error('buku_id') is-invalid @enderror">
                     <option value="">-- Pilih Buku --</option>
                     @foreach ($bukuList ?? [] as $bk)
-                    <option value="{{ $bk->id }}">{{ $bk->judul }}</option>
+                    <option value="{{ $bk->id }}" {{ (string) old('buku_id') === (string) $bk->id ? 'selected' : '' }}>{{ $bk->judul }}</option>
                     @endforeach
                 </select>
                 @error('buku_id') <p class="kt-error">{{ $message }}</p> @enderror
@@ -462,7 +464,7 @@
                 <input type="file" name="lokasi_berkas" id="fLokasi" accept=".pdf,.epub,.mobi"
                     class="kt-input @error('lokasi_berkas') is-invalid @enderror"
                     style="padding: .5rem; background: #fff;">
-                <small style="color: var(--muted); font-size: .78rem; display: block; margin-top: .3rem;">Format & ukuran file akan dihitung otomatis oleh sistem.</small>
+                <small id="fHint" style="color: var(--muted); font-size: .78rem; display: block; margin-top: .3rem;">Format & ukuran file akan dihitung otomatis oleh sistem.</small>
                 @error('lokasi_berkas') <p class="kt-error">{{ $message }}</p> @enderror
 
                 <div class="kt-foot">
@@ -497,6 +499,7 @@
         const form = document.getElementById('formBerkas');
         const fBuku = document.getElementById('fBuku');
         const fLokasi = document.getElementById('fLokasi');
+        const fHint = document.getElementById('fHint');
 
         function setMode(mode, id) {
             const edit = mode === 'edit';
@@ -506,6 +509,9 @@
             document.getElementById('fId').value = id || '';
             document.getElementById('fTitle').textContent = edit ? 'Edit Berkas Digital' : 'Tambah Berkas Baru';
             document.getElementById('fSubmit').textContent = edit ? 'Simpan perubahan' : 'Simpan berkas';
+            fHint.textContent = edit ?
+                'Biarkan kosong jika tidak ingin mengganti file. Format & ukuran dihitung otomatis.' :
+                'Format & ukuran file akan dihitung otomatis oleh sistem.';
         }
 
         function openForm(mode, id, buku_id) {
@@ -513,7 +519,7 @@
             fBuku.value = buku_id || '';
             fLokasi.value = ''; // Reset input file
 
-            fLokasi.classList.remove('is-invalid');
+            [fBuku, fLokasi].forEach(el => el.classList.remove('is-invalid'));
             form.querySelectorAll('.kt-error').forEach(e => e.remove());
             dlgForm.showModal();
             fBuku.focus();
@@ -543,6 +549,7 @@
             if (e.target === d) d.close();
         }));
 
+        // Validasi dari controller gagal: buka lagi form dengan pesan error
         if (root.dataset.hasErrors === '1') {
             setMode(root.dataset.oldMode, root.dataset.oldId);
             dlgForm.showModal();

@@ -30,12 +30,22 @@
         bulkOpen: false,
         bulkText: '',
         penerbitNames: @js($penerbitList->pluck('nama_penerbit')->values()),
+        penulisNames: @js($penulisList->pluck('nama_penulis')->values()),
         bulkUrl: @js(route('buku.bulk')),
+
+        init() {
+            @if ($errors->any() && old('_mode'))
+            // Validasi gagal: buka lagi modal dengan data yang tadi diisi
+            this.mode = @js(old('_mode'));
+            this.f = { ...this.blank, ...@js(collect(old())->except(['_token', '_mode', '_id'])->all()), id: @js(old('_id', '')), kategori_ids: @js(array_map('strval', (array) old('kategori_ids', []))), penulis_ids: @js(array_map('strval', (array) old('penulis_ids', []))) };
+            this.open = true;
+            @endif
+        },
 
         reset() { this.preview = null; this.fileName = ''; if (this.$refs.cover) this.$refs.cover.value = ''; },
         resetFilter() { this.q = ''; this.kat = ''; this.pub = ''; },
         openAdd() { this.mode = 'add'; this.f = { ...this.blank, kategori_ids: [], penulis_ids: [] }; this.reset(); this.open = true; },
-openEdit(d) { this.mode = 'edit'; this.f = { ...this.blank, ...d, kategori_ids: [...(d.kategori_ids || [])], penulis_ids: [...(d.penulis_ids || [])] }; this.reset(); this.open = true; },
+        openEdit(d) { this.mode = 'edit'; this.f = { ...this.blank, ...d, kategori_ids: [...(d.kategori_ids || [])], penulis_ids: [...(d.penulis_ids || [])] }; this.reset(); this.open = true; },
         pick(e) { const file = e.target.files[0]; if (file) { this.preview = URL.createObjectURL(file); this.fileName = file.name; } },
         match(el) {
             const s = (el.dataset.s || '');
@@ -61,11 +71,13 @@ openEdit(d) { this.mode = 'edit'; this.f = { ...this.blank, ...d, kategori_ids: 
                 .map(l => l.split(d).map(c => c.trim().replace(/^\u0022|\u0022$/g, '')));
             if (rows[0] && /isbn/i.test(rows[0][0])) rows.shift();
             const pen = this.penerbitNames.map(n => n.toLowerCase().trim());
+            const pn = this.penulisNames.map(n => n.toLowerCase().trim());
             return rows.map(c => {
-                const r = { isbn: c[0] || '', judul: c[1] || '', penerbit: c[2] || '', tahun_terbit: c[3] || '', edisi: c[4] || '', bahasa: c[5] || '', jumlah_halaman: c[6] || '', kategori: c[7] || '', deskripsi: c[8] || '' };
+                const r = { isbn: c[0] || '', judul: c[1] || '', penerbit: c[2] || '', tahun_terbit: c[3] || '', edisi: c[4] || '', bahasa: c[5] || '', jumlah_halaman: c[6] || '', kategori: c[7] || '', penulis: c[8] || '', deskripsi: c[9] || '' };
                 r.err = (!r.isbn || !r.judul) ? 'ISBN/judul kosong'
                       : !/^\d{4}$/.test(r.tahun_terbit) ? 'Tahun tidak valid'
                       : !pen.includes(r.penerbit.toLowerCase().trim()) ? 'Penerbit tidak ditemukan'
+                      : (r.penulis && r.penulis.split(/[|;]/).map(n => n.trim()).filter(Boolean).some(n => !pn.includes(n.toLowerCase()))) ? 'Penulis tidak ditemukan'
                       : '';
                 return r;
             });
@@ -124,11 +136,12 @@ openEdit(d) { this.mode = 'edit'; this.f = { ...this.blank, ...d, kategori_ids: 
     </div>
     @endif
 
-    @if($errors->any())
+    {{-- Error umum (hapus / tempel Excel). Error form ditampilkan di bawah tiap input. --}}
+    @if($errors->has('hapus') || $errors->has('rows'))
     <div role="alert" class="rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
         <p class="font-semibold">Data belum tersimpan</p>
         <ul class="mt-1 list-disc list-inside space-y-0.5 text-rose-600">
-            @foreach($errors->all() as $error)
+            @foreach(array_merge($errors->get('hapus'), $errors->get('rows')) as $error)
             <li>{{ $error }}</li>
             @endforeach
         </ul>
@@ -255,13 +268,13 @@ openEdit(d) { this.mode = 'edit'; this.f = { ...this.blank, ...d, kategori_ids: 
                                                 'publisher_id' => (string) ($buku->publisher_id ?? ''),
                                                 'cover' => (string) ($buku->cover ?? ''),
                                                 'kategori_ids' => array_values(array_filter(explode(',', (string) ($buku->kategori_ids ?? '')))),
-                                                 'penulis_ids' => array_values(array_filter(explode(',', (string) ($buku->penulis_ids ?? '')))),
+                                                'penulis_ids' => array_values(array_filter(explode(',', (string) ($buku->penulis_ids ?? '')))),
                                             ]))"
                                     class="text-sm font-semibold text-[#0a2a63] hover:underline underline-offset-4">
                                     Edit
                                 </button>
 
-                                <form action="{{ url('/admin/buku/delete/' . $buku->id) }}" method="POST" onsubmit="return confirm('Apakah kamu yakin ingin menghapus buku ini?')">
+                                <form action="{{ url('/admin/buku/delete/' . $buku->id) }}" method="POST" data-confirm-delete="{{ $buku->judul }}">
                                     @csrf
                                     <button type="submit" class="text-sm font-semibold text-rose-600 hover:underline underline-offset-4">Hapus</button>
                                 </form>
@@ -307,8 +320,11 @@ openEdit(d) { this.mode = 'edit'; this.f = { ...this.blank, ...d, kategori_ids: 
             x-transition:leave-end="opacity-0 scale-95"
             class="relative w-full max-w-4xl max-h-[92vh] bg-white rounded-2xl shadow-2xl flex flex-col overflow-hidden">
 
-            <form :action="action" method="POST" enctype="multipart/form-data" class="flex flex-col min-h-0 max-h-[92vh]">
+            <form :action="action" method="POST" enctype="multipart/form-data" novalidate class="flex flex-col min-h-0 max-h-[92vh]">
                 @csrf
+                {{-- Dipakai untuk membuka lagi modal yang sama saat validasi gagal --}}
+                <input type="hidden" name="_mode" :value="mode">
+                <input type="hidden" name="_id" :value="f.id">
 
                 <!-- Header -->
                 <div class="flex items-start justify-between gap-4 px-6 sm:px-8 py-5 border-b border-slate-200 shrink-0">
@@ -357,6 +373,9 @@ openEdit(d) { this.mode = 'edit'; this.f = { ...this.blank, ...d, kategori_ids: 
 
                             <p class="mt-3 text-xs text-slate-500 text-center max-w-[18rem] mx-auto break-words"
                                 x-text="fileName || (mode === 'edit' ? 'Biarkan kosong jika tidak ingin mengubah cover.' : 'JPG, PNG, atau WEBP, maksimal 2 MB.')"></p>
+                            @error('cover')
+                            <p class="mt-2 text-xs text-rose-600 text-center">{{ $message }}</p>
+                            @enderror
                         </div>
 
                         <!-- Kolom kanan: Form -->
@@ -367,25 +386,34 @@ openEdit(d) { this.mode = 'edit'; this.f = { ...this.blank, ...d, kategori_ids: 
 
                                 <div>
                                     <label for="f-judul" class="block text-sm font-medium text-slate-700 mb-1.5">Judul buku</label>
-                                    <input id="f-judul" type="text" name="judul" x-model="f.judul" required placeholder="Judul lengkap buku"
-                                        class="w-full rounded-lg border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:border-[#0a2a63] focus:ring-4 focus:ring-blue-900/10 transition">
+                                    <input id="f-judul" type="text" name="judul" x-model="f.judul" placeholder="Judul lengkap buku"
+                                        class="w-full rounded-lg border {{ $errors->has('judul') ? 'border-rose-400' : 'border-slate-300' }} px-3.5 py-2.5 text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:border-[#0a2a63] focus:ring-4 focus:ring-blue-900/10 transition">
+                                    @error('judul')
+                                    <p class="mt-1 text-xs text-rose-600">{{ $message }}</p>
+                                    @enderror
                                 </div>
 
                                 <div class="grid sm:grid-cols-2 gap-4">
                                     <div>
                                         <label for="f-isbn" class="block text-sm font-medium text-slate-700 mb-1.5">Nomor ISBN</label>
-                                        <input id="f-isbn" type="text" name="isbn" x-model="f.isbn" required placeholder="978-…"
-                                            class="w-full rounded-lg border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:border-[#0a2a63] focus:ring-4 focus:ring-blue-900/10 transition">
+                                        <input id="f-isbn" type="text" name="isbn" x-model="f.isbn" placeholder="978-…"
+                                            class="w-full rounded-lg border {{ $errors->has('isbn') ? 'border-rose-400' : 'border-slate-300' }} px-3.5 py-2.5 text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:border-[#0a2a63] focus:ring-4 focus:ring-blue-900/10 transition">
+                                        @error('isbn')
+                                        <p class="mt-1 text-xs text-rose-600">{{ $message }}</p>
+                                        @enderror
                                     </div>
                                     <div>
                                         <label for="f-publisher" class="block text-sm font-medium text-slate-700 mb-1.5">Penerbit</label>
-                                        <select id="f-publisher" name="publisher_id" x-model="f.publisher_id" required
-                                            class="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:outline-none focus:border-[#0a2a63] focus:ring-4 focus:ring-blue-900/10 transition">
+                                        <select id="f-publisher" name="publisher_id" x-model="f.publisher_id"
+                                            class="w-full rounded-lg border {{ $errors->has('publisher_id') ? 'border-rose-400' : 'border-slate-300' }} bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:outline-none focus:border-[#0a2a63] focus:ring-4 focus:ring-blue-900/10 transition">
                                             <option value="">Pilih penerbit</option>
                                             @foreach($penerbitList ?? [] as $pub)
                                             <option value="{{ $pub->id }}">{{ $pub->nama_penerbit }}</option>
                                             @endforeach
                                         </select>
+                                        @error('publisher_id')
+                                        <p class="mt-1 text-xs text-rose-600">{{ $message }}</p>
+                                        @enderror
                                     </div>
                                 </div>
                             </fieldset>
@@ -408,9 +436,12 @@ openEdit(d) { this.mode = 'edit'; this.f = { ...this.blank, ...d, kategori_ids: 
                                 @else
                                 <p class="text-sm text-slate-400">Belum ada kategori. Tambahkan dulu di menu Kategori.</p>
                                 @endif
+                                @error('kategori_ids')
+                                <p class="text-xs text-rose-600">{{ $message }}</p>
+                                @enderror
                             </fieldset>
 
-                                                        <fieldset class="space-y-3">
+                            <fieldset class="space-y-3">
                                 <legend class="text-sm font-bold text-slate-900 mb-1">Penulis</legend>
                                 <p class="text-xs text-slate-500 -mt-1">Pilih satu atau lebih penulis untuk buku ini.</p>
 
@@ -428,6 +459,9 @@ openEdit(d) { this.mode = 'edit'; this.f = { ...this.blank, ...d, kategori_ids: 
                                 @else
                                 <p class="text-sm text-slate-400">Belum ada penulis. Tambahkan dulu di menu Penulis.</p>
                                 @endif
+                                @error('penulis_ids')
+                                <p class="text-xs text-rose-600">{{ $message }}</p>
+                                @enderror
                             </fieldset>
 
                             <fieldset class="space-y-4">
@@ -436,23 +470,35 @@ openEdit(d) { this.mode = 'edit'; this.f = { ...this.blank, ...d, kategori_ids: 
                                 <div class="grid sm:grid-cols-2 gap-4">
                                     <div>
                                         <label for="f-tahun" class="block text-sm font-medium text-slate-700 mb-1.5">Tahun terbit</label>
-                                        <input id="f-tahun" type="number" name="tahun_terbit" x-model="f.tahun_terbit" :required="mode === 'add'" placeholder="{{ date('Y') }}"
-                                            class="w-full rounded-lg border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:border-[#0a2a63] focus:ring-4 focus:ring-blue-900/10 transition">
+                                        <input id="f-tahun" type="number" name="tahun_terbit" x-model="f.tahun_terbit" placeholder="{{ date('Y') }}"
+                                            class="w-full rounded-lg border {{ $errors->has('tahun_terbit') ? 'border-rose-400' : 'border-slate-300' }} px-3.5 py-2.5 text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:border-[#0a2a63] focus:ring-4 focus:ring-blue-900/10 transition">
+                                        @error('tahun_terbit')
+                                        <p class="mt-1 text-xs text-rose-600">{{ $message }}</p>
+                                        @enderror
                                     </div>
                                     <div>
                                         <label for="f-edisi" class="block text-sm font-medium text-slate-700 mb-1.5">Edisi</label>
                                         <input id="f-edisi" type="text" name="edisi" x-model="f.edisi" placeholder="Cetakan ke-1"
-                                            class="w-full rounded-lg border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:border-[#0a2a63] focus:ring-4 focus:ring-blue-900/10 transition">
+                                            class="w-full rounded-lg border {{ $errors->has('edisi') ? 'border-rose-400' : 'border-slate-300' }} px-3.5 py-2.5 text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:border-[#0a2a63] focus:ring-4 focus:ring-blue-900/10 transition">
+                                        @error('edisi')
+                                        <p class="mt-1 text-xs text-rose-600">{{ $message }}</p>
+                                        @enderror
                                     </div>
                                     <div>
                                         <label for="f-bahasa" class="block text-sm font-medium text-slate-700 mb-1.5">Bahasa</label>
                                         <input id="f-bahasa" type="text" name="bahasa" x-model="f.bahasa" placeholder="Indonesia"
-                                            class="w-full rounded-lg border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:border-[#0a2a63] focus:ring-4 focus:ring-blue-900/10 transition">
+                                            class="w-full rounded-lg border {{ $errors->has('bahasa') ? 'border-rose-400' : 'border-slate-300' }} px-3.5 py-2.5 text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:border-[#0a2a63] focus:ring-4 focus:ring-blue-900/10 transition">
+                                        @error('bahasa')
+                                        <p class="mt-1 text-xs text-rose-600">{{ $message }}</p>
+                                        @enderror
                                     </div>
                                     <div>
                                         <label for="f-halaman" class="block text-sm font-medium text-slate-700 mb-1.5">Jumlah halaman</label>
                                         <input id="f-halaman" type="number" name="jumlah_halaman" x-model="f.jumlah_halaman" placeholder="250"
-                                            class="w-full rounded-lg border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:border-[#0a2a63] focus:ring-4 focus:ring-blue-900/10 transition">
+                                            class="w-full rounded-lg border {{ $errors->has('jumlah_halaman') ? 'border-rose-400' : 'border-slate-300' }} px-3.5 py-2.5 text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:border-[#0a2a63] focus:ring-4 focus:ring-blue-900/10 transition">
+                                        @error('jumlah_halaman')
+                                        <p class="mt-1 text-xs text-rose-600">{{ $message }}</p>
+                                        @enderror
                                     </div>
                                 </div>
                             </fieldset>
@@ -463,7 +509,10 @@ openEdit(d) { this.mode = 'edit'; this.f = { ...this.blank, ...d, kategori_ids: 
                                 <div>
                                     <label for="f-deskripsi" class="sr-only">Deskripsi</label>
                                     <textarea id="f-deskripsi" name="deskripsi" x-model="f.deskripsi" rows="5" placeholder="Sinopsis singkat buku"
-                                        class="w-full rounded-lg border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:border-[#0a2a63] focus:ring-4 focus:ring-blue-900/10 transition"></textarea>
+                                        class="w-full rounded-lg border {{ $errors->has('deskripsi') ? 'border-rose-400' : 'border-slate-300' }} px-3.5 py-2.5 text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:border-[#0a2a63] focus:ring-4 focus:ring-blue-900/10 transition"></textarea>
+                                    @error('deskripsi')
+                                    <p class="mt-1 text-xs text-rose-600">{{ $message }}</p>
+                                    @enderror
                                 </div>
                             </fieldset>
                         </div>
@@ -506,8 +555,8 @@ openEdit(d) { this.mode = 'edit'; this.f = { ...this.blank, ...d, kategori_ids: 
                 <div class="flex-1 min-h-0 overflow-y-auto px-6 sm:px-8 py-6 space-y-5">
                     <div class="rounded-lg bg-slate-50 border border-slate-200 px-4 py-3 text-xs text-slate-600 leading-relaxed">
                         <p class="font-semibold text-slate-800 mb-1">Urutan kolom</p>
-                        ISBN · Judul · Penerbit · Tahun · Edisi · Bahasa · Jml Halaman · Kategori (pisah dengan <b>|</b>) · Deskripsi
-                        <br>Penerbit &amp; kategori ditulis dengan nama dan harus sudah terdaftar. Baris header otomatis diabaikan.
+                        ISBN · Judul · Penerbit · Tahun · Edisi · Bahasa · Jml Halaman · Kategori (pisah dengan <b>|</b>) · Penulis (pisah dengan <b>|</b>) · Deskripsi
+                        <br>Penerbit, kategori &amp; penulis ditulis dengan nama dan harus sudah terdaftar. Baris header otomatis diabaikan.
                     </div>
 
                     <textarea x-model="bulkText" rows="6" placeholder="Tempel data di sini (Ctrl+V)…"
@@ -528,6 +577,7 @@ openEdit(d) { this.mode = 'edit'; this.f = { ...this.blank, ...d, kategori_ids: 
                                         <th class="py-2 px-3">Penerbit</th>
                                         <th class="py-2 px-3">Tahun</th>
                                         <th class="py-2 px-3">Kategori</th>
+                                        <th class="py-2 px-3">Penulis</th>
                                         <th class="py-2 px-3">Status</th>
                                     </tr>
                                 </thead>
@@ -540,6 +590,7 @@ openEdit(d) { this.mode = 'edit'; this.f = { ...this.blank, ...d, kategori_ids: 
                                             <td class="py-2 px-3" x-text="r.penerbit"></td>
                                             <td class="py-2 px-3" x-text="r.tahun_terbit"></td>
                                             <td class="py-2 px-3" x-text="r.kategori"></td>
+                                            <td class="py-2 px-3" x-text="r.penulis"></td>
                                             <td class="py-2 px-3">
                                                 <span x-show="!r.err" class="text-emerald-600 font-semibold">OK</span>
                                                 <span x-show="r.err" class="text-rose-600" x-text="r.err"></span>

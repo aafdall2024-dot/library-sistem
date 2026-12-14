@@ -14,6 +14,7 @@ use App\Http\Controllers\AnggotaController;
 use App\Http\Controllers\UserManagementController;
 use App\Http\Controllers\RiwayatAktivitasController;
 use App\Http\Controllers\PeminjamanController;
+use App\Http\Controllers\PengembalianController;
 
 
 // 1. Route Publik (Bisa diakses siapa saja)
@@ -268,6 +269,8 @@ Route::prefix('admin')->group(function () {
 
     Route::get('peminjaman', [PeminjamanController::class, 'index'])->name('peminjaman.index');
     Route::post('peminjaman', [PeminjamanController::class, 'store'])->name('peminjaman.store');
+
+    Route::get('pengembalian', [PengembalianController::class, 'index'])->name('pengembalian.index');
     Route::get('peminjaman/{id}/kembali', [PeminjamanController::class, 'formKembali'])->name('peminjaman.kembali.form');
     Route::post('peminjaman/{id}/kembali', [PeminjamanController::class, 'kembali'])->name('peminjaman.kembali');
     Route::post('peminjaman/{id}/lunasi-denda', [PeminjamanController::class, 'lunasi'])->name('peminjaman.denda.lunas');
