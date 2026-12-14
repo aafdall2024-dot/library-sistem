@@ -46,12 +46,12 @@ class BukuController extends Controller
 
     /**
      * Aturan validasi form buku (dipakai store & update).
-     * Ubah 'nullable' jadi 'required' kalau kolom itu memang wajib diisi.
+     * ISBN tidak wajib (ada buku yang memang tidak punya ISBN).
      */
     private function rules($id = null): array
     {
         return [
-            'isbn'             => ['required', 'string', 'max:50', 'unique:buku,isbn' . ($id ? ',' . $id : '')],
+            'isbn'             => ['nullable', 'string', 'max:50', 'unique:buku,isbn' . ($id ? ',' . $id : '')],
             'judul'            => ['required', 'string', 'max:255'],
             'publisher_id'     => ['required', 'integer', 'exists:penerbit,id'],
             'kategori_ids'     => ['required', 'array', 'min:1'],
@@ -120,7 +120,7 @@ class BukuController extends Controller
 
         DB::transaction(function () use ($request, $coverPath) {
             $bukuId = DB::table('buku')->insertGetId([
-                'isbn' => $request->isbn,
+                'isbn' => $request->filled('isbn') ? trim($request->isbn) : null,
                 'judul' => $request->judul,
                 'deskripsi' => $request->deskripsi,
                 'tahun_terbit' => $request->tahun_terbit,
@@ -145,7 +145,7 @@ class BukuController extends Controller
         $request->validate($this->rules($id), $this->messages(), $this->attributes());
 
         $data = [
-            'isbn' => $request->isbn,
+            'isbn' => $request->filled('isbn') ? trim($request->isbn) : null,
             'judul' => $request->judul,
             'tahun_terbit' => $request->tahun_terbit,
             'edisi' => $request->edisi,
@@ -324,7 +324,8 @@ class BukuController extends Controller
         $penulis = DB::table('penulis')->get()
             ->mapWithKeys(fn($p) => [mb_strtolower(trim($p->$kolomPenulis)) => $p->id]);
 
-        $isbnAda = DB::table('buku')->pluck('isbn')
+        // Hanya ISBN yang terisi (buku tanpa ISBN dilewati)
+        $isbnAda = DB::table('buku')->whereNotNull('isbn')->pluck('isbn')
             ->map(fn($i) => mb_strtolower(trim($i)))->flip();
 
         $berhasil = 0;
@@ -339,8 +340,8 @@ class BukuController extends Controller
                 $tahun = trim($r['tahun_terbit'] ?? '');
                 $pubId = $penerbit[mb_strtolower(trim($r['penerbit'] ?? ''))] ?? null;
 
-                if ($isbn === '' || $judul === '') {
-                    $dilewati[] = "Baris $no: ISBN/judul kosong";
+                if ($judul === '') {
+                    $dilewati[] = "Baris $no: judul kosong";
                     continue;
                 }
                 if (!preg_match('/^\d{4}$/', $tahun)) {
@@ -351,12 +352,18 @@ class BukuController extends Controller
                     $dilewati[] = "Baris $no: penerbit \"" . ($r['penerbit'] ?? '') . "\" tidak ditemukan";
                     continue;
                 }
-                $key = mb_strtolower($isbn);
-                if (isset($isbnAda[$key]) || isset($seen[$key])) {
-                    $dilewati[] = "Baris $no: ISBN $isbn sudah ada";
-                    continue;
+
+                // ISBN boleh kosong; cek duplikat hanya kalau diisi
+                if ($isbn === '') {
+                    $isbn = null;
+                } else {
+                    $key = mb_strtolower($isbn);
+                    if (isset($isbnAda[$key]) || isset($seen[$key])) {
+                        $dilewati[] = "Baris $no: ISBN $isbn sudah ada";
+                        continue;
+                    }
+                    $seen[$key] = true;
                 }
-                $seen[$key] = true;
 
                 $bukuId = DB::table('buku')->insertGetId([
                     'isbn'           => $isbn,

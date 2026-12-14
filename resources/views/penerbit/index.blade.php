@@ -147,7 +147,7 @@
                 @csrf
                 <input type="hidden" name="_mode" value="add">
                 <div>
-                    <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Nama Penerbit</label>
+                    <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Nama Penerbit<span class="text-rose-600">*</span></label>
                     <input type="text" name="nama_penerbit" placeholder="Contoh: Gramedia Pustaka Utama"
                         class="w-full px-4 py-3 rounded-xl border {{ $gagal && $modeLama === 'add' ? 'border-rose-500' : 'border-slate-200' }} focus:ring-2 focus:ring-indigo-500 focus:outline-none text-sm"
                         value="{{ $modeLama === 'add' ? old('nama_penerbit') : '' }}">
@@ -178,7 +178,7 @@
                 <input type="hidden" name="_mode" value="edit">
                 <input type="hidden" name="_id" :value="editData.id">
                 <div>
-                    <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Nama Penerbit</label>
+                    <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Nama Penerbit<span class="text-rose-600">*</span></label>
                     <input type="text" name="nama_penerbit" x-model="editData.nama_penerbit"
                         class="w-full px-4 py-3 rounded-xl border {{ $gagal && $modeLama === 'edit' ? 'border-rose-500' : 'border-slate-200' }} focus:ring-2 focus:ring-indigo-500 focus:outline-none text-sm">
                     @if($gagal && $modeLama === 'edit')

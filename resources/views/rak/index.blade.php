@@ -446,7 +446,7 @@
                 <h3 id="fTitle">Tambah Rak Baru</h3>
                 <p class="sub">isi nama dan lokasi rak.</p>
 
-                <label class="kt-label" for="fNama">Nama Rak</label>
+                  <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Nama Rak<span class="text-rose-600">*</span></label>
                 <input type="text" name="nama_rak" id="fNama" maxlength="100"
                     class="kt-input @error('nama_rak') is-invalid @enderror"
                     value="{{ old('nama_rak') }}" placeholder="Contoh: Novel">

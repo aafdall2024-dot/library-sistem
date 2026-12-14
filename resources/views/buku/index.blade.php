@@ -64,8 +64,9 @@
         get coverSrc() { return this.preview || (this.f.cover ? this.assetBase + this.f.cover : null); },
 
         get bulkRows() {
-            const t = this.bulkText.replace(/\r/g, '').trim();
-            if (!t) return [];
+            // hanya buang baris kosong di awal/akhir; jangan trim tab, supaya kolom ISBN yang kosong tidak menggeser kolom lain
+            const t = this.bulkText.replace(/\r/g, '').replace(/^\n+|\n+$/g, '');
+            if (!t.trim()) return [];
             const d = t.includes('\t') ? '\t' : (t.includes(';') ? ';' : ',');
             const rows = t.split('\n').filter(l => l.trim())
                 .map(l => l.split(d).map(c => c.trim().replace(/^\u0022|\u0022$/g, '')));
@@ -74,7 +75,7 @@
             const pn = this.penulisNames.map(n => n.toLowerCase().trim());
             return rows.map(c => {
                 const r = { isbn: c[0] || '', judul: c[1] || '', penerbit: c[2] || '', tahun_terbit: c[3] || '', edisi: c[4] || '', bahasa: c[5] || '', jumlah_halaman: c[6] || '', kategori: c[7] || '', penulis: c[8] || '', deskripsi: c[9] || '' };
-                r.err = (!r.isbn || !r.judul) ? 'ISBN/judul kosong'
+                r.err = !r.judul ? 'Judul kosong'
                       : !/^\d{4}$/.test(r.tahun_terbit) ? 'Tahun tidak valid'
                       : !pen.includes(r.penerbit.toLowerCase().trim()) ? 'Penerbit tidak ditemukan'
                       : (r.penulis && r.penulis.split(/[|;]/).map(n => n.trim()).filter(Boolean).some(n => !pn.includes(n.toLowerCase()))) ? 'Penulis tidak ditemukan'
@@ -91,7 +92,7 @@
     <div class="bg-white rounded-2xl p-6 border border-slate-200/80 shadow-sm flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         <div>
             <h3 class="text-lg font-bold text-slate-900">Manajemen Data Buku</h3>
-            <p class="text-sm text-slate-500">Kelola tambah dan perbarui data koleksi buku perpustakaan.</p>
+            <p class="text-sm text-slate-500">Kelola data buku beserta eksemplarnya.</p>
         </div>
 
         <div class="flex flex-wrap items-center gap-3">
@@ -243,7 +244,7 @@
                             </div>
                         </td>
 
-                        <td class="py-3.5 px-5 text-slate-600 tabular-nums">{{ $buku->isbn }}</td>
+                        <td class="py-3.5 px-5 text-slate-600 tabular-nums">{{ $buku->isbn ?: '-' }}</td>
                         <td class="py-3.5 px-5 text-slate-600 tabular-nums">{{ $buku->tahun_terbit }}</td>
 
                         <td class="py-3.5 px-5">
@@ -255,6 +256,13 @@
 
                         <td class="py-3.5 px-5">
                             <div class="flex items-center justify-end gap-4">
+                                <a href="{{ route('buku.show', $buku->id) }}"
+                                    class="inline-flex items-center gap-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 px-3 py-1.5 text-sm font-semibold text-indigo-700 transition">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 10h16M4 14h16M4 18h16"/></svg>
+                                    Eksemplar
+                                    <span class="rounded-full bg-white px-1.5 text-xs font-bold tabular-nums">{{ $total }}</span>
+                                </a>
+
                                 <button type="button"
                                     @click="openEdit(@js([
                                                 'id' => (string) $buku->id,
@@ -381,11 +389,12 @@
                         <!-- Kolom kanan: Form -->
                         <div class="space-y-8 min-w-0">
 
+
                             <fieldset class="space-y-4">
                                 <legend class="text-sm font-bold text-slate-900 mb-1">Identitas buku</legend>
 
                                 <div>
-                                    <label for="f-judul" class="block text-sm font-medium text-slate-700 mb-1.5">Judul buku</label>
+                                    <label for="f-judul" class="block text-sm font-medium text-slate-700 mb-1.5">Judul buku <span class="text-rose-600">*</span></label>
                                     <input id="f-judul" type="text" name="judul" x-model="f.judul" placeholder="Judul lengkap buku"
                                         class="w-full rounded-lg border {{ $errors->has('judul') ? 'border-rose-400' : 'border-slate-300' }} px-3.5 py-2.5 text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:border-[#0a2a63] focus:ring-4 focus:ring-blue-900/10 transition">
                                     @error('judul')
@@ -395,7 +404,7 @@
 
                                 <div class="grid sm:grid-cols-2 gap-4">
                                     <div>
-                                        <label for="f-isbn" class="block text-sm font-medium text-slate-700 mb-1.5">Nomor ISBN</label>
+                                        <label for="f-isbn" class="block text-sm font-medium text-slate-700 mb-1.5">Nomor ISBN <span class="text-xs font-normal text-slate-400">(opsional)</span></label>
                                         <input id="f-isbn" type="text" name="isbn" x-model="f.isbn" placeholder="978-…"
                                             class="w-full rounded-lg border {{ $errors->has('isbn') ? 'border-rose-400' : 'border-slate-300' }} px-3.5 py-2.5 text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:border-[#0a2a63] focus:ring-4 focus:ring-blue-900/10 transition">
                                         @error('isbn')
@@ -403,7 +412,7 @@
                                         @enderror
                                     </div>
                                     <div>
-                                        <label for="f-publisher" class="block text-sm font-medium text-slate-700 mb-1.5">Penerbit</label>
+                                        <label for="f-publisher" class="block text-sm font-medium text-slate-700 mb-1.5">Penerbit <span class="text-rose-600">*</span></label>
                                         <select id="f-publisher" name="publisher_id" x-model="f.publisher_id"
                                             class="w-full rounded-lg border {{ $errors->has('publisher_id') ? 'border-rose-400' : 'border-slate-300' }} bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:outline-none focus:border-[#0a2a63] focus:ring-4 focus:ring-blue-900/10 transition">
                                             <option value="">Pilih penerbit</option>
@@ -419,7 +428,7 @@
                             </fieldset>
 
                             <fieldset class="space-y-3">
-                                <legend class="text-sm font-bold text-slate-900 mb-1">Kategori</legend>
+                                <legend class="text-sm font-bold text-slate-900 mb-1">Kategori <span class="text-rose-600">*</span></legend>
                                 <p class="text-xs text-slate-500 -mt-1">Pilih satu atau lebih kategori untuk buku ini.</p>
 
                                 @if(count($kategoriList ?? []))
@@ -442,7 +451,7 @@
                             </fieldset>
 
                             <fieldset class="space-y-3">
-                                <legend class="text-sm font-bold text-slate-900 mb-1">Penulis</legend>
+                                <legend class="text-sm font-bold text-slate-900 mb-1">Penulis <span class="text-rose-600">*</span></legend>
                                 <p class="text-xs text-slate-500 -mt-1">Pilih satu atau lebih penulis untuk buku ini.</p>
 
                                 @if(count($penulisList ?? []))
@@ -469,7 +478,7 @@
 
                                 <div class="grid sm:grid-cols-2 gap-4">
                                     <div>
-                                        <label for="f-tahun" class="block text-sm font-medium text-slate-700 mb-1.5">Tahun terbit</label>
+                                        <label for="f-tahun" class="block text-sm font-medium text-slate-700 mb-1.5">Tahun terbit <span class="text-rose-600">*</span></label>
                                         <input id="f-tahun" type="number" name="tahun_terbit" x-model="f.tahun_terbit" placeholder="{{ date('Y') }}"
                                             class="w-full rounded-lg border {{ $errors->has('tahun_terbit') ? 'border-rose-400' : 'border-slate-300' }} px-3.5 py-2.5 text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:border-[#0a2a63] focus:ring-4 focus:ring-blue-900/10 transition">
                                         @error('tahun_terbit')
@@ -493,7 +502,7 @@
                                         @enderror
                                     </div>
                                     <div>
-                                        <label for="f-halaman" class="block text-sm font-medium text-slate-700 mb-1.5">Jumlah halaman</label>
+                                        <label for="f-halaman" class="block text-sm font-medium text-slate-700 mb-1.5">Jumlah halaman <span class="text-rose-600">*</span></label>
                                         <input id="f-halaman" type="number" name="jumlah_halaman" x-model="f.jumlah_halaman" placeholder="250"
                                             class="w-full rounded-lg border {{ $errors->has('jumlah_halaman') ? 'border-rose-400' : 'border-slate-300' }} px-3.5 py-2.5 text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:border-[#0a2a63] focus:ring-4 focus:ring-blue-900/10 transition">
                                         @error('jumlah_halaman')
@@ -557,6 +566,7 @@
                         <p class="font-semibold text-slate-800 mb-1">Urutan kolom</p>
                         ISBN · Judul · Penerbit · Tahun · Edisi · Bahasa · Jml Halaman · Kategori (pisah dengan <b>|</b>) · Penulis (pisah dengan <b>|</b>) · Deskripsi
                         <br>Penerbit, kategori &amp; penulis ditulis dengan nama dan harus sudah terdaftar. Baris header otomatis diabaikan.
+                        <br>Kolom ISBN boleh dikosongkan (kolomnya tetap ada, isi kosong).
                     </div>
 
                     <textarea x-model="bulkText" rows="6" placeholder="Tempel data di sini (Ctrl+V)…"
@@ -585,7 +595,7 @@
                                     <template x-for="(r, i) in bulkRows" :key="i">
                                         <tr :class="r.err ? 'bg-rose-50/60' : ''">
                                             <td class="py-2 px-3 text-slate-400" x-text="i + 1"></td>
-                                            <td class="py-2 px-3" x-text="r.isbn"></td>
+                                            <td class="py-2 px-3" x-text="r.isbn || '-'"></td>
                                             <td class="py-2 px-3 font-medium text-slate-900" x-text="r.judul"></td>
                                             <td class="py-2 px-3" x-text="r.penerbit"></td>
                                             <td class="py-2 px-3" x-text="r.tahun_terbit"></td>

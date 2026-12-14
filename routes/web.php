@@ -11,10 +11,11 @@ use App\Http\Controllers\RakBukuController;
 use App\Http\Controllers\EksemplarBukuController;
 use App\Http\Controllers\BerkasDigitalController;
 use App\Http\Controllers\AnggotaController;
-use App\Http\Controllers\UserManagementController;
+use App\Http\Controllers\PetugasController;
 use App\Http\Controllers\RiwayatAktivitasController;
 use App\Http\Controllers\PeminjamanController;
 use App\Http\Controllers\PengembalianController;
+use App\Http\Controllers\Admin\ProfileController;
 
 
 // 1. Route Publik (Bisa diakses siapa saja)
@@ -213,9 +214,17 @@ Route::middleware(['auth'])->group(function () {
 Route::middleware(['auth', \App\Http\Middleware\AdminMiddleware::class])->group(function () {
     Route::get('/dashboard/admin', [DashboardController::class, 'index'])->name('dashboard.admin');
 
-    // Rute kelola pengguna lainnya (contoh)
-    Route::put('/dashboard/pengguna/{id}', [UserManagementController::class, 'update']);
-    Route::delete('/dashboard/pengguna/{id}', [UserManagementController::class, 'destroy']);
+   // Kelola data petugas → /admin/petugas (route name: petugas.index, petugas.store, dst.)
+    Route::prefix('admin')->group(function () {
+        Route::resource('petugas', PetugasController::class)
+            ->only(['index', 'store', 'update', 'destroy']);
+    });
+    Route::middleware(['auth'])->prefix('dashboard/admin')->group(function () {
+    Route::get('/profil', [ProfileController::class, 'show'])->name('admin.profile');
+    Route::put('/profil', [ProfileController::class, 'update'])->name('admin.profile.update');
+    Route::put('/profil/password', [ProfileController::class, 'updatePassword'])->name('admin.profile.password');
+});
+
 });
 
 // Manajemen Buku
@@ -258,7 +267,7 @@ Route::prefix('admin')->group(function () {
     Route::resource('anggota', AnggotaController::class)
         ->only(['index', 'store', 'update', 'destroy']);
 
-    Route::resource('pengguna', UserManagementController::class)
+    Route::resource('petugas', PetugasController::class)
         ->only(['index', 'store', 'update', 'destroy']);
 
     // Manajemen Laporan

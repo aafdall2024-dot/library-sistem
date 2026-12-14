@@ -451,7 +451,7 @@
                 <h3 id="fTitle">Tambah Berkas Baru</h3>
                 <p class="sub">Pilih buku dan unggah dokumen digital (PDF, EPUB, MOBI).</p>
 
-                <label class="kt-label" for="fBuku">Judul Buku</label>
+                  <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Judul Buku<span class="text-rose-600">*</span></label>
                 <select name="buku_id" id="fBuku" class="kt-input @error('buku_id') is-invalid @enderror">
                     <option value="">-- Pilih Buku --</option>
                     @foreach ($bukuList ?? [] as $bk)
@@ -460,7 +460,7 @@
                 </select>
                 @error('buku_id') <p class="kt-error">{{ $message }}</p> @enderror
 
-                <label class="kt-label" for="fLokasi">Upload File Berkas</label>
+               <label class="kt-label" for="fLokasi">Upload File Berkas <span style="color:#dc2626">*</span></label>
                 <input type="file" name="lokasi_berkas" id="fLokasi" accept=".pdf,.epub,.mobi"
                     class="kt-input @error('lokasi_berkas') is-invalid @enderror"
                     style="padding: .5rem; background: #fff;">

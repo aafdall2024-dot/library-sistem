@@ -69,7 +69,7 @@
                     <dd class="font-medium text-slate-900">: {{ $buku->tahun_terbit }}</dd>
 
                     <dt class="text-slate-500">ISBN</dt>
-                    <dd class="font-medium text-slate-900 tabular-nums">: {{ $buku->isbn }}</dd>
+                    <dd class="font-medium text-slate-900 tabular-nums">: {{ $buku->isbn ?: '-' }}</dd>
                 </dl>
 
                 @if(!empty($buku->deskripsi))
@@ -156,17 +156,18 @@
 
                 <h3 class="text-lg font-bold text-slate-900" x-text="mode === 'add' ? 'Tambah eksemplar' : 'Ubah eksemplar'"></h3>
                 <p class="text-sm text-slate-500 mb-4">{{ $buku->judul }}</p>
+                <p class="mb-3 text-xs text-slate-500"><span class="text-rose-600">*</span> Wajib diisi</p>
                 @error('buku_id') <p x-show="showErr" class="mb-3 text-xs text-rose-600">{{ $message }}</p> @enderror
 
                 <div class="space-y-3">
                     <div>
-                        <label for="e-barcode" class="block text-sm font-medium text-slate-700 mb-1.5">Kode eksemplar</label>
+                        <label for="e-barcode" class="block text-sm font-medium text-slate-700 mb-1.5">Kode eksemplar <span class="text-rose-600">*</span></label>
                         <input id="e-barcode" type="text" name="kode_barcode" x-model="f.kode_barcode" placeholder="EKS-0001"
                             class="w-full rounded-lg border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:border-[#0a2a63] focus:ring-4 focus:ring-blue-900/10">
                         @error('kode_barcode') <p x-show="showErr" class="mt-1 text-xs text-rose-600">{{ $message }}</p> @enderror
                     </div>
                     <div>
-                        <label for="e-rak" class="block text-sm font-medium text-slate-700 mb-1.5">Rak buku</label>
+                        <label for="e-rak" class="block text-sm font-medium text-slate-700 mb-1.5">Rak buku <span class="text-rose-600">*</span></label>
                         <select id="e-rak" name="rak_id" x-model="f.rak_id"
                             class="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm focus:outline-none focus:border-[#0a2a63] focus:ring-4 focus:ring-blue-900/10">
                             <option value="">Pilih rak</option>
@@ -178,7 +179,7 @@
                     </div>
                     <div class="grid grid-cols-2 gap-3">
                         <div>
-                            <label for="e-kondisi" class="block text-sm font-medium text-slate-700 mb-1.5">Kondisi</label>
+                            <label for="e-kondisi" class="block text-sm font-medium text-slate-700 mb-1.5">Kondisi <span class="text-rose-600">*</span></label>
                             <select id="e-kondisi" name="kondisi" x-model="f.kondisi"
                                 class="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm focus:outline-none focus:border-[#0a2a63] focus:ring-4 focus:ring-blue-900/10">
                                 <option value="baik">Baik</option>
@@ -188,7 +189,7 @@
                             @error('kondisi') <p x-show="showErr" class="mt-1 text-xs text-rose-600">{{ $message }}</p> @enderror
                         </div>
                         <div>
-                            <label for="e-status" class="block text-sm font-medium text-slate-700 mb-1.5">Status</label>
+                            <label for="e-status" class="block text-sm font-medium text-slate-700 mb-1.5">Status <span class="text-rose-600">*</span></label>
                             <select id="e-status" name="status" x-model="f.status"
                                 class="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm focus:outline-none focus:border-[#0a2a63] focus:ring-4 focus:ring-blue-900/10">
                                 <option value="tersedia">Tersedia</option>

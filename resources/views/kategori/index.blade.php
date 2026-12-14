@@ -148,7 +148,7 @@ $modeLama = old('_mode');
                 @csrf
                 <input type="hidden" name="_mode" value="add">
                 <div>
-                    <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Nama Kategori</label>
+                    <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Nama Kategori<span class="text-rose-600">*</span></label>
                     <input type="text" name="nama_kategori" placeholder="Contoh: Fiksi, Teknologi, Sejarah"
                         class="w-full px-4 py-3 rounded-xl border {{ $gagal && $modeLama === 'add' ? 'border-rose-500' : 'border-slate-200' }} focus:ring-2 focus:ring-indigo-500 focus:outline-none text-sm"
                         value="{{ $modeLama === 'add' ? old('nama_kategori') : '' }}">
@@ -179,7 +179,7 @@ $modeLama = old('_mode');
                 <input type="hidden" name="_mode" value="edit">
                 <input type="hidden" name="_id" :value="editData.id">
                 <div>
-                    <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Nama Kategori</label>
+                    <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Nama Kategori<span class="text-rose-600">*</span></label>
                     <input type="text" name="nama_kategori" x-model="editData.nama_kategori"
                         class="w-full px-4 py-3 rounded-xl border {{ $gagal && $modeLama === 'edit' ? 'border-rose-500' : 'border-slate-200' }} focus:ring-2 focus:ring-indigo-500 focus:outline-none text-sm">
                     @if($gagal && $modeLama === 'edit')

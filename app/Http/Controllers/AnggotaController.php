@@ -7,6 +7,9 @@ use Illuminate\Support\Facades\DB;
 
 class AnggotaController extends Controller
 {
+    /** Awalan nomor kartu anggota, hasilnya mis. KRT-0001, KRT-0002, ... */
+    private const PREFIX_KARTU = 'KRT-';
+
     public function index(Request $request)
     {
         $q = $request->input('q');
@@ -44,7 +47,9 @@ class AnggotaController extends Controller
             ]);
         }
 
-        DB::transaction(function () use ($request, $user) {
+        $nomorKartu = null;
+
+        DB::transaction(function () use ($request, $user, &$nomorKartu) {
             // Jika user belum ada, buat otomatis
             $userId = $user
                 ? $user->id
@@ -56,10 +61,13 @@ class AnggotaController extends Controller
                     'updated_at' => now(),
                 ]);
 
+            // Nomor kartu dibuat otomatis (di dalam transaksi supaya aman dari bentrok)
+            $nomorKartu = $this->generateNomorKartu();
+
             // Simpan ke tabel anggota menggunakan user_id
             DB::table('anggota')->insert([
                 'user_id' => $userId,
-                'nomor_kartu_anggota' => $request->nomor_kartu_anggota,
+                'nomor_kartu_anggota' => $nomorKartu,
                 'nomor_telepon' => $request->nomor_telepon,
                 'alamat' => $request->alamat,
                 'maksimal_peminjaman' => $request->maksimal_peminjaman,
@@ -68,12 +76,13 @@ class AnggotaController extends Controller
             ]);
         });
 
-        return redirect()->route('anggota.index')->with('success', 'Data anggota berhasil ditambahkan!');
+        return redirect()->route('anggota.index')
+            ->with('success', 'Anggota berhasil ditambahkan dengan nomor kartu ' . $nomorKartu . '.');
     }
 
     public function update(Request $request, $id)
     {
-        $request->validate($this->rules($id), $this->messages());
+        $request->validate($this->rules(), $this->messages());
 
         $anggota = DB::table('anggota')->where('id', $id)->first();
         abort_if(!$anggota, 404);
@@ -85,9 +94,8 @@ class AnggotaController extends Controller
                 'updated_at' => now(),
             ]);
 
-            // Update data anggota
+            // Update data anggota (nomor kartu TIDAK diubah, sekali dibuat tetap)
             DB::table('anggota')->where('id', $id)->update([
-                'nomor_kartu_anggota' => $request->nomor_kartu_anggota,
                 'nomor_telepon' => $request->nomor_telepon,
                 'alamat' => $request->alamat,
                 'maksimal_peminjaman' => $request->maksimal_peminjaman,
@@ -106,13 +114,30 @@ class AnggotaController extends Controller
     }
 
     /**
-     * Aturan validasi (dipakai store & update).
+     * Buat nomor kartu berikutnya: KRT-0001, KRT-0002, dst.
+     * Mengambil angka terbesar dari nomor yang ada lalu menambah 1.
+     * Harus dipanggil di dalam DB::transaction().
      */
-    private function rules($id = null): array
+    private function generateNomorKartu(): string
+    {
+        $terbesar = DB::table('anggota')
+            ->where('nomor_kartu_anggota', 'like', self::PREFIX_KARTU . '%')
+            ->lockForUpdate()
+            ->pluck('nomor_kartu_anggota')
+            ->map(fn ($nomor) => preg_match('/(\d+)$/', $nomor, $m) ? (int) $m[1] : 0)
+            ->max() ?? 0;
+
+        return self::PREFIX_KARTU . str_pad($terbesar + 1, 4, '0', STR_PAD_LEFT);
+    }
+
+    /**
+     * Aturan validasi (dipakai store & update).
+     * Nomor kartu tidak ada di sini karena dibuat otomatis oleh sistem.
+     */
+    private function rules(): array
     {
         return [
             'nama_user'           => ['required', 'string', 'max:255'],
-            'nomor_kartu_anggota' => ['required', 'string', 'max:30', 'unique:anggota,nomor_kartu_anggota' . ($id ? ',' . $id : '')],
             'nomor_telepon'       => ['nullable', 'string', 'max:20', 'regex:/^[0-9+\-\s]+$/'],
             'alamat'              => ['nullable', 'string', 'max:500'],
             'maksimal_peminjaman' => ['required', 'integer', 'min:1', 'max:20'],
@@ -125,10 +150,6 @@ class AnggotaController extends Controller
             'nama_user.required'           => 'Nama anggota wajib diisi.',
             'nama_user.string'             => 'Nama anggota harus berupa teks.',
             'nama_user.max'                => 'Nama anggota maksimal 255 karakter.',
-            'nomor_kartu_anggota.required' => 'Nomor kartu anggota wajib diisi.',
-            'nomor_kartu_anggota.string'   => 'Nomor kartu anggota harus berupa teks.',
-            'nomor_kartu_anggota.max'      => 'Nomor kartu anggota maksimal 30 karakter.',
-            'nomor_kartu_anggota.unique'   => 'Nomor kartu anggota sudah terdaftar.',
             'nomor_telepon.string'         => 'Nomor telepon harus berupa teks.',
             'nomor_telepon.max'            => 'Nomor telepon maksimal 20 karakter.',
             'nomor_telepon.regex'          => 'Nomor telepon hanya boleh berisi angka, spasi, tanda + dan -.',

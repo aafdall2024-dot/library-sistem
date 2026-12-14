@@ -43,28 +43,29 @@ class RakBukuController extends Controller
     }
 
     public function update(Request $request, $id)
-    {
-        $request->validate($this->rules(), $this->messages());
+{
+    $request->validate($this->rules(), $this->messages());
 
-        DB::transaction(function () use ($request, $id) {
-            $rak  = DB::table('rak')->where('id', $id)->first();
-            $kode = $rak->kode_rak;
+    DB::transaction(function () use ($request, $id) {
+        $rak = DB::table('rak')->where('id', $id)->first();
+        abort_if(! $rak, 404);
+        $kode = $rak->kode_rak;
 
-            // Kode hanya dibuat ulang kalau awalan dari nama rak berubah
-            // (misal "Novel" -> "Komik"). Kalau tidak, kode lama dipertahankan.
-            if (! Str::startsWith($kode, 'RAK-' . $this->prefixDariNama($request->nama_rak) . '-')) {
-                $kode = $this->generateKode($request->nama_rak);
-            }
+        // Kode hanya dibuat ulang kalau awalan dari nama rak berubah
+        // (misal "Novel" -> "Komik"). Kalau tidak, kode lama dipertahankan.
+        if (! Str::startsWith($kode, 'RAK-' . $this->prefixDariNama($request->nama_rak) . '-')) {
+            $kode = $this->generateKode($request->nama_rak);
+        }
 
-            DB::table('rak')->where('id', $id)->update([
-                'kode_rak'         => $kode,
-                'nama_rak'         => $request->nama_rak,
-                'deskripsi_lokasi' => $request->filled('deskripsi_lokasi') ? $request->deskripsi_lokasi : null,
-            ]);
-        });
+        DB::table('rak')->where('id', $id)->update([
+            'kode_rak'         => $kode,
+            'nama_rak'         => $request->nama_rak,
+            'deskripsi_lokasi' => $request->filled('deskripsi_lokasi') ? $request->deskripsi_lokasi : null,
+        ]);
+    });
 
-        return redirect()->route('rak.index')->with('success', 'Data rak buku berhasil diperbarui!');
-    }
+    return redirect()->route('rak.index')->with('success', 'Data rak buku berhasil diperbarui!');
+}
 
     public function destroy($id)
     {
@@ -78,40 +79,47 @@ class RakBukuController extends Controller
         return redirect()->route('rak.index')->with('success', 'Rak buku berhasil dihapus!');
     }
 
-    /**
-     * Ambil 3 karakter awal nama rak (huruf/angka saja), huruf besar.
-     * "Novel" => NOV, "Komik" => KOM, "Ab" => ABX
-     */
-    private function prefixDariNama(string $nama): string
-    {
-        $bersih = preg_replace('/[^A-Za-z0-9]/', '', Str::ascii($nama));
-        $prefix = strtoupper(substr($bersih, 0, 3));
+   /**
+ * Ambil 3 karakter awal dari nama rak (huruf/angka saja), huruf besar.
+ * Kata "Rak" di depan diabaikan.
+ * "Novel" => NOV, "Rak Komik" => KOM, "Ab" => ABX
+ */
+private function prefixDariNama(string $nama): string
+{
+    $kata = preg_split('/\s+/', trim(Str::ascii($nama)), -1, PREG_SPLIT_NO_EMPTY);
 
-        return str_pad($prefix, 3, 'X');
+    if (count($kata) > 1 && strtolower($kata[0]) === 'rak') {
+        array_shift($kata);
     }
 
-    /**
-     * Buat kode otomatis: RAK-{3 huruf nama}-{urutan 2 digit}.
-     * Contoh: RAK-NOV-01, RAK-NOV-02, RAK-KOM-01
-     */
-    private function generateKode(string $nama): string
-    {
-        $prefix = 'RAK-' . $this->prefixDariNama($nama) . '-';
+    $bersih = preg_replace('/[^A-Za-z0-9]/', '', implode('', $kata));
 
-        // lockForUpdate mengurangi risiko kode kembar saat input bersamaan
-        $kodeAda = DB::table('rak')
-            ->where('kode_rak', 'like', $prefix . '%')
-            ->lockForUpdate()
-            ->pluck('kode_rak');
+    return str_pad(strtoupper(substr($bersih, 0, 3)), 3, 'X');
+}
 
-        $max = 0;
-        foreach ($kodeAda as $kode) {
-            $urut = (int) substr($kode, strlen($prefix));
-            $max  = max($max, $urut);
+/**
+ * Kode otomatis: RAK-{3 huruf nama}-{urutan 2 digit}
+ * Contoh: RAK-NOV-01, RAK-NOV-02, RAK-KOM-01
+ */
+private function generateKode(string $nama): string
+{
+    $prefix = 'RAK-' . $this->prefixDariNama($nama) . '-';
+
+    $kodeAda = DB::table('rak')
+        ->where('kode_rak', 'like', $prefix . '%')
+        ->lockForUpdate()
+        ->pluck('kode_rak');
+
+    $max = 0;
+    foreach ($kodeAda as $kode) {
+        // hanya hitung kode yang benar-benar berformat PREFIX + angka
+        if (preg_match('/^' . preg_quote($prefix, '/') . '(\d+)$/', $kode, $m)) {
+            $max = max($max, (int) $m[1]);
         }
-
-        return $prefix . str_pad($max + 1, 2, '0', STR_PAD_LEFT);
     }
+
+    return $prefix . str_pad($max + 1, 2, '0', STR_PAD_LEFT);
+}
 
     /**
      * Aturan validasi (dipakai store & update).

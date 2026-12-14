@@ -5,17 +5,27 @@ namespace App\Http\Controllers;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 
-class UserManagementController extends Controller
+/**
+ * Mengelola data PETUGAS saja (bukan admin, bukan anggota).
+ * Petugas disimpan di tabel `users` dengan role_id = ROLE_PETUGAS.
+ */
+class PetugasController extends Controller
 {
+    /**
+     * ID role "petugas" di tabel roles.
+     * SESUAIKAN dengan data kamu (sebelumnya di kode lama tertulis 2).
+     */
+    private const ROLE_PETUGAS = 2;
+
     public function index(Request $request)
     {
         $q = $request->input('q');
 
-        // Gunakan tabel 'users'
-        $users = DB::table('users')
+        $petugas = $this->query()
             ->when($q, function ($query, $q) {
-                // Dikelompokkan supaya orWhere tidak merusak kondisi lain
+                // Dikelompokkan supaya orWhere tidak merusak kondisi role_id
                 return $query->where(function ($sub) use ($q) {
                     $sub->where('name', 'like', '%' . $q . '%')
                         ->orWhere('email', 'like', '%' . $q . '%');
@@ -25,7 +35,11 @@ class UserManagementController extends Controller
             ->paginate(10)
             ->withQueryString();
 
-        return view('pengguna.index', compact('users', 'q'));
+        $totalPetugas  = $this->query()->count();
+        $totalAktif    = $this->query()->where('status', 'active')->count();
+        $totalNonaktif = $totalPetugas - $totalAktif;
+
+        return view('petugas.index', compact('petugas', 'q', 'totalPetugas', 'totalAktif', 'totalNonaktif'));
     }
 
     public function store(Request $request)
@@ -33,25 +47,26 @@ class UserManagementController extends Controller
         $request->validate($this->rules(), $this->messages());
 
         DB::table('users')->insert([
-            'name' => $request->name,
-            'email' => $request->email,
-            'password' => bcrypt($request->password),
-            'role_id' => 2, // Sesuaikan role default (misal 2 untuk petugas/member)
-            'status' => $request->status,
+            'name'       => $request->name,
+            'email'      => $request->email,
+            'password'   => bcrypt($request->password),
+            'role_id'    => self::ROLE_PETUGAS,
+            'status'     => $request->status,
             'created_at' => now(),
             'updated_at' => now(),
         ]);
 
-        return redirect()->route('pengguna.index')->with('success', 'Pengguna berhasil ditambahkan!');
+        return redirect()->route('petugas.index')->with('success', 'Petugas berhasil ditambahkan!');
     }
 
     public function update(Request $request, int $id)
     {
         $request->validate($this->rules($id), $this->messages());
 
-        abort_if(!DB::table('users')->where('id', $id)->exists(), 404);
+        // Hanya akun petugas yang boleh diubah lewat halaman ini
+        abort_if(! $this->query()->where('id', $id)->exists(), 404);
 
-        // Cegah admin menonaktifkan akunnya sendiri (bisa terkunci dari sistem)
+        // Cegah akun yang sedang login menonaktifkan dirinya sendiri
         if ($id === (int) Auth::id() && $request->status === 'inactive') {
             return back()->withInput()->withErrors([
                 'status' => 'Kamu tidak bisa menonaktifkan akunmu sendiri.',
@@ -59,9 +74,9 @@ class UserManagementController extends Controller
         }
 
         $data = [
-            'name' => $request->name,
-            'email' => $request->email,
-            'status' => $request->status,
+            'name'       => $request->name,
+            'email'      => $request->email,
+            'status'     => $request->status,
             'updated_at' => now(),
         ];
 
@@ -69,22 +84,31 @@ class UserManagementController extends Controller
             $data['password'] = bcrypt($request->password);
         }
 
-        DB::table('users')->where('id', $id)->update($data);
+        $this->query()->where('id', $id)->update($data);
 
-        return redirect()->route('pengguna.index')->with('success', 'Data pengguna berhasil diperbarui!');
+        return redirect()->route('petugas.index')->with('success', 'Data petugas berhasil diperbarui!');
     }
 
     public function destroy(int $id)
     {
-        // Cegah admin menghapus akunnya sendiri
         if ($id === (int) Auth::id()) {
-            return redirect()->route('pengguna.index')
+            return redirect()->route('petugas.index')
                 ->with('error', 'Kamu tidak bisa menghapus akunmu sendiri.');
         }
 
-        DB::table('users')->where('id', $id)->delete();
+        abort_if(! $this->query()->where('id', $id)->exists(), 404);
 
-        return redirect()->route('pengguna.index')->with('success', 'Pengguna berhasil dihapus!');
+        $this->query()->where('id', $id)->delete();
+
+        return redirect()->route('petugas.index')->with('success', 'Petugas berhasil dihapus!');
+    }
+
+    /**
+     * Query dasar: hanya user ber-role petugas.
+     */
+    private function query()
+    {
+        return DB::table('users')->where('role_id', self::ROLE_PETUGAS);
     }
 
     /**
@@ -94,7 +118,7 @@ class UserManagementController extends Controller
     {
         return [
             'name'     => ['required', 'string', 'max:255'],
-            'email'    => ['required', 'email', 'max:255', 'unique:users,email' . ($id ? ',' . $id : '')],
+            'email'    => ['required', 'email', 'max:255', Rule::unique('users', 'email')->ignore($id)],
             'password' => [$id ? 'nullable' : 'required', 'string', 'min:6'],
             'status'   => ['required', 'in:active,inactive'],
         ];

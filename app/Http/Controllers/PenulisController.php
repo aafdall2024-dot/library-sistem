@@ -70,7 +70,7 @@ class PenulisController extends Controller
             'nama_penulis.required' => 'Nama penulis wajib diisi.',
             'nama_penulis.string'   => 'Nama penulis harus berupa teks.',
             'nama_penulis.max'      => 'Nama penulis maksimal 100 karakter.',
-            'nama_penulis.unique'   => 'Nama penulis sudah terdaftar di database.',
+            'nama_penulis.unique'   => 'Nama penulis sudah terdaftar.',
         ];
     }
 }
