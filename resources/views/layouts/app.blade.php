@@ -235,21 +235,76 @@
     <!-- Content Area -->
     <div class="flex-1 flex flex-col overflow-y-auto">
         <header class="h-16 bg-white border-b border-slate-200 px-8 flex items-center justify-between sticky top-0 z-20">
-            <a href="{{ route('admin.profile') }}" class="flex items-center gap-3 ml-auto group">
-                <span class="text-sm font-medium text-slate-600 group-hover:text-indigo-600 transition">
-                    Halo, <strong>{{ Auth::user()->name ?? 'Pengguna' }}</strong>
-                </span>
+            <div class="flex items-center gap-3 ml-auto">
 
-                @if (Auth::user()?->photo)
-                <img src="{{ asset('storage/' . Auth::user()->photo) }}"
-                    class="w-9 h-9 rounded-full object-cover ring-2 ring-transparent group-hover:ring-indigo-200 transition"
-                    alt="Foto profil">
-                @else
-                <div class="w-9 h-9 rounded-full bg-indigo-100 text-indigo-700 flex items-center justify-center font-bold text-sm ring-2 ring-transparent group-hover:ring-indigo-200 transition">
-                    {{ strtoupper(substr(Auth::user()->name ?? 'A', 0, 1)) }}
+                <div class="relative" x-data="{ open: false }" @click.outside="open = false" @keydown.escape.window="open = false">
+
+                    {{-- Tombol --}}
+                    <button type="button" @click="open = !open"
+                        class="flex items-center gap-3 rounded-full py-1 pl-1 pr-3 transition hover:bg-slate-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-300"
+                        :aria-expanded="open" aria-haspopup="true">
+                        @if (Auth::user()?->photo)
+                        <img src="{{ asset('storage/' . Auth::user()->photo) }}" alt="Foto profil" class="h-9 w-9 rounded-full object-cover">
+                        @else
+                        <span class="grid h-9 w-9 place-items-center rounded-full bg-indigo-100 text-sm font-bold text-indigo-700">
+                            {{ strtoupper(substr(Auth::user()->name ?? 'A', 0, 1)) }}
+                        </span>
+                        @endif
+
+                        <span class="hidden text-left leading-tight sm:block">
+                            <span class="block text-sm font-semibold text-slate-800">{{ Auth::user()->name ?? 'Pengguna' }}</span>
+                            <span class="block text-[11px] text-slate-500">Administrator</span>
+                        </span>
+
+                        <svg class="h-4 w-4 text-slate-400 transition-transform duration-200" :class="open ? 'rotate-180' : ''"
+                            fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
+                        </svg>
+                    </button>
+
+                    {{-- Panel dropdown --}}
+                    <div x-show="open" style="display: none;"
+                        x-transition:enter="transition ease-out duration-150"
+                        x-transition:enter-start="opacity-0 -translate-y-1 scale-95"
+                        x-transition:enter-end="opacity-100 translate-y-0 scale-100"
+                        x-transition:leave="transition ease-in duration-100"
+                        x-transition:leave-start="opacity-100 scale-100"
+                        x-transition:leave-end="opacity-0 scale-95"
+                        class="absolute right-0 mt-2 w-60 origin-top-right overflow-hidden rounded-xl border border-slate-200 bg-white shadow-lg"
+                        role="menu">
+
+                        <div class="border-b border-slate-100 px-4 py-3">
+                            <p class="truncate text-sm font-semibold text-slate-800">{{ Auth::user()->name ?? 'Pengguna' }}</p>
+                            <p class="truncate text-xs text-slate-500">{{ Auth::user()->email ?? '' }}</p>
+                        </div>
+
+                        <div class="p-1.5">
+                            <a href="{{ route('admin.profile') }}" role="menuitem"
+                                class="flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition
+                              {{ request()->routeIs('admin.profile') ? 'bg-indigo-50 text-indigo-700' : 'text-slate-700 hover:bg-slate-100' }}">
+                                <svg class="h-[18px] w-[18px]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
+                                </svg>
+                                Profil
+                            </a>
+                        </div>
+
+                        <div class="border-t border-slate-100 p-1.5">
+                            <form action="{{ route('logout') }}" method="POST">
+                                @csrf
+                                <button type="submit" role="menuitem"
+                                    class="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-rose-600 transition hover:bg-rose-50">
+                                    <svg class="h-[18px] w-[18px]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
+                                    </svg>
+                                    Keluar
+                                </button>
+                            </form>
+                        </div>
+                    </div>
                 </div>
-                @endif
-            </a>
+
+            </div>
         </header>
 
         <main class="p-8 space-y-6 max-w-7xl w-full mx-auto">
