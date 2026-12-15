@@ -29,6 +29,7 @@
     $maxGrafik  = max(1, (int) ($grafikPeminjaman->max('total') ?? 1));
     $adaGrafik  = $grafikPeminjaman->sum('total') > 0;
     $n          = $grafikPeminjaman->count();
+    $lebarZona  = round(100 / max(1, $n), 2);
 
     $persenDipinjam = ($totalBuku ?? 0) > 0
         ? min(100, round(($totalPeminjaman ?? 0) / $totalBuku * 100))
@@ -58,18 +59,18 @@
     }
 
     // ---------- Donat sirkulasi ----------
-    $dipinjam = (int) ($totalPeminjaman ?? 0);
+    $dipinjam  = (int) ($totalPeminjaman ?? 0);
     $terlambat = min((int) $jumlahTerlambat, $dipinjam);
-    $tepat    = $dipinjam - $terlambat;
-    $tersedia = max(0, (int) ($totalBuku ?? 0) - $dipinjam);
-    $denom    = $tepat + $terlambat + $tersedia;
-    $C        = 251.33;
-    $segmen   = [];
-    $cum      = 0;
-    foreach ([[$tepat, '#4ba6ed'], [$terlambat, '#ec9a7c'], [$tersedia, '#58bf95']] as [$v, $warna]) {
+    $tepat     = $dipinjam - $terlambat;
+    $tersedia  = max(0, (int) ($totalBuku ?? 0) - $dipinjam);
+    $denom     = $tepat + $terlambat + $tersedia;
+    $C         = 251.33;
+    $segmen    = [];
+    $cum       = 0;
+    foreach ([[$tepat, '#4ba6ed'], [$terlambat, '#ec9a7c'], [$tersedia, '#58bf95']] as [$v, $warnaSeg]) {
         if ($v > 0 && $denom > 0) {
             $len = round($v / $denom * $C, 2);
-            $segmen[] = [$len, round(-$cum, 2), $warna];
+            $segmen[] = [$len, round(-$cum, 2), $warnaSeg];
             $cum += $len;
         }
     }
@@ -120,7 +121,8 @@
     {{-- ============ KARTU STATISTIK ============ --}}
     <section aria-label="Statistik perpustakaan" class="grid gap-6 sm:grid-cols-2 xl:grid-cols-4">
         @foreach ($kpi as $k)
-            <div class="dsh-in relative overflow-hidden px-6 py-6 text-white shadow-sm" style="background: {{ $k['bg'] }}; animation-delay: {{ $loop->index * 60 }}ms">
+            <div class="dsh-in relative overflow-hidden px-6 py-6 text-white shadow-sm"
+                 @style(['background: ' . $k['bg'], 'animation-delay: ' . ($loop->index * 60) . 'ms'])>
                 <svg class="absolute right-5 top-1/2 h-16 w-16 -translate-y-1/2 text-white/25" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="{{ $k['ikon'] }}"/></svg>
 
                 <p class="relative whitespace-nowrap text-[1.9rem] font-bold leading-tight">{{ $k['nilai'] }}</p>
@@ -137,7 +139,7 @@
     {{-- ============ GRAFIK + DONAT ============ --}}
     <section class="dsh-in grid gap-6 lg:grid-cols-12" style="animation-delay:120ms">
 
-        {{-- Overview peminjaman --}}
+        {{-- Ikhtisar peminjaman --}}
         <div class="{{ $card }} lg:col-span-8">
             <div class="{{ $head }}">
                 <h2 class="{{ $judul }}">Ikhtisar Peminjaman</h2>
@@ -154,7 +156,7 @@
                         {{-- Sumbu Y --}}
                         <div class="relative h-64 w-9 shrink-0 text-right text-xs text-slate-500">
                             @foreach ($ticks as [$val, $pos])
-                                <span class="absolute right-0 -translate-y-1/2" style="top: {{ $pos }}%">{{ $val }}</span>
+                                <span class="absolute right-0 -translate-y-1/2" @style(['top: ' . $pos . '%'])>{{ $val }}</span>
                             @endforeach
                         </div>
 
@@ -162,7 +164,7 @@
                             <div class="relative mx-4" x-data="{ h: null }">
                                 <div class="relative h-64">
                                     @foreach ($ticks as [$val, $pos])
-                                        <div aria-hidden="true" class="absolute inset-x-0 border-t border-slate-100" style="top: {{ $pos }}%"></div>
+                                        <div aria-hidden="true" class="absolute inset-x-0 border-t border-slate-100" @style(['top: ' . $pos . '%'])></div>
                                     @endforeach
 
                                     <svg class="absolute inset-0 h-full w-full overflow-visible" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
@@ -172,29 +174,38 @@
                                     </svg>
 
                                     @foreach ($pts as $i => $p)
-                                        <div x-cloak x-show="h === {{ $i }}" class="absolute inset-y-0 w-px bg-slate-200" style="left: {{ $p[0] }}%"></div>
+                                        {{-- garis penunjuk --}}
+                                        <div x-cloak x-show="h === Number($el.dataset.i)" data-i="{{ $i }}"
+                                             class="absolute inset-y-0 w-px bg-slate-200"
+                                             @style(['left: ' . $p[0] . '%'])></div>
 
-                                        <span class="absolute h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-[var(--blue)] bg-white transition"
-                                              :class="h === {{ $i }} ? 'scale-150' : ''"
-                                              style="left: {{ $p[0] }}%; top: {{ $p[1] }}%"></span>
+                                        {{-- titik --}}
+                                        <span data-i="{{ $i }}"
+                                              class="absolute h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-[var(--blue)] bg-white transition"
+                                              :class="h === Number($el.dataset.i) ? 'scale-150' : ''"
+                                              @style(['left: ' . $p[0] . '%', 'top: ' . $p[1] . '%'])></span>
 
-                                        <div x-cloak x-show="h === {{ $i }}" x-transition.opacity.duration.150ms
+                                        {{-- tooltip --}}
+                                        <div x-cloak x-show="h === Number($el.dataset.i)" data-i="{{ $i }}"
+                                             x-transition.opacity.duration.150ms
                                              class="pointer-events-none absolute z-10 -translate-x-1/2 -translate-y-full whitespace-nowrap rounded bg-slate-800 px-3 py-1.5 text-xs text-white shadow-lg"
-                                             style="left: {{ $p[0] }}%; top: calc({{ $p[1] }}% - 12px)">
+                                             @style(['left: ' . $p[0] . '%', 'top: calc(' . $p[1] . '% - 12px)'])>
                                             <span class="text-slate-300">{{ $grafikPeminjaman[$i]['label'] }}</span>
                                             <span class="ml-1.5 font-semibold">{{ $grafikPeminjaman[$i]['total'] }} transaksi</span>
                                         </div>
 
-                                        <div class="absolute inset-y-0 w-[{{ round(100 / max(1, $n), 2) }}%] -translate-x-1/2 cursor-crosshair"
-                                             style="left: {{ $p[0] }}%; width: {{ round(100 / max(1, $n), 2) }}%"
-                                             @mouseenter="h = {{ $i }}" @mouseleave="h = null"></div>
+                                        {{-- zona hover --}}
+                                        <div data-i="{{ $i }}"
+                                             class="absolute inset-y-0 -translate-x-1/2 cursor-crosshair"
+                                             @style(['left: ' . $p[0] . '%', 'width: ' . $lebarZona . '%'])
+                                             @mouseenter="h = Number($el.dataset.i)" @mouseleave="h = null"></div>
                                     @endforeach
                                 </div>
 
                                 {{-- Label bulan --}}
                                 <div class="relative mt-3 h-5">
                                     @foreach ($pts as $i => $p)
-                                        <span class="absolute -translate-x-1/2 text-xs text-slate-500" style="left: {{ $p[0] }}%">{{ $grafikPeminjaman[$i]['label'] }}</span>
+                                        <span class="absolute -translate-x-1/2 text-xs text-slate-500" @style(['left: ' . $p[0] . '%'])>{{ $grafikPeminjaman[$i]['label'] }}</span>
                                     @endforeach
                                 </div>
                             </div>
@@ -218,8 +229,8 @@
                 <div class="relative mx-auto h-48 w-48">
                     <svg viewBox="0 0 100 100" class="h-48 w-48 -rotate-90">
                         <circle cx="50" cy="50" r="40" fill="none" stroke="#eef1f6" stroke-width="12"/>
-                        @foreach ($segmen as [$len, $off, $warna])
-                            <circle cx="50" cy="50" r="40" fill="none" stroke="{{ $warna }}" stroke-width="12"
+                        @foreach ($segmen as [$len, $off, $warnaSeg])
+                            <circle cx="50" cy="50" r="40" fill="none" stroke="{{ $warnaSeg }}" stroke-width="12"
                                     stroke-dasharray="{{ $len }} {{ round($C - $len, 2) }}" stroke-dashoffset="{{ $off }}"/>
                         @endforeach
                     </svg>
@@ -269,7 +280,7 @@
                                 };
                             @endphp
                             <li class="flex gap-4 py-4">
-                                <span class="grid h-10 w-10 shrink-0 place-items-center rounded-full text-white" style="background: {{ $bgIkon }}">
+                                <span class="grid h-10 w-10 shrink-0 place-items-center rounded-full text-white" @style(['background: ' . $bgIkon])>
                                     <svg class="h-[18px] w-[18px]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="{{ $pathIkon }}"/></svg>
                                 </span>
                                 <div class="min-w-0">
@@ -284,7 +295,7 @@
             </div>
         </div>
 
-        {{-- Buku terpopuler (tabel) --}}
+        {{-- Buku terpopuler --}}
         <div class="{{ $card }} lg:col-span-7">
             <div class="{{ $head }}"><h2 class="{{ $judul }}">Buku Terpopuler</h2></div>
 
@@ -311,7 +322,7 @@
                                     <tr class="transition-colors hover:bg-slate-50/70">
                                         <td class="py-3.5 pr-4">
                                             <div class="flex items-center gap-3">
-                                                <span class="grid h-9 w-9 shrink-0 place-items-center rounded-lg text-white" style="background: {{ $warna }}">
+                                                <span class="grid h-9 w-9 shrink-0 place-items-center rounded-lg text-white" @style(['background: ' . $warna])>
                                                     <svg class="h-[18px] w-[18px]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="{{ $ikonBuku }}"/></svg>
                                                 </span>
                                                 <span class="max-w-[14rem] truncate font-medium text-[var(--ink)]">{{ data_get($buku, 'judul', '-') }}</span>
@@ -321,7 +332,7 @@
                                         <td class="py-3.5 pl-4">
                                             <div class="flex items-center gap-3">
                                                 <div class="h-1.5 w-full min-w-[5rem] rounded-full bg-slate-100">
-                                                    <div class="h-1.5 rounded-full" style="width: {{ $persen }}%; background: {{ $warna }}"></div>
+                                                    <div class="h-1.5 rounded-full" @style(['width: ' . $persen . '%', 'background: ' . $warna])></div>
                                                 </div>
                                                 <span class="w-9 shrink-0 text-right text-xs text-slate-500">{{ $persen }}%</span>
                                             </div>
@@ -388,7 +399,7 @@
                         @foreach ($anggotaTerbaru as $anggota)
                             @php $nama = data_get($anggota, 'nama', data_get($anggota, 'name', '-')); @endphp
                             <li class="flex items-center gap-3 py-3 first:pt-0 last:pb-0">
-                                <span class="grid h-10 w-10 shrink-0 place-items-center rounded-full text-sm font-bold text-white" style="background: {{ $tile[$loop->index % count($tile)] }}">{{ strtoupper(mb_substr($nama, 0, 1)) }}</span>
+                                <span class="grid h-10 w-10 shrink-0 place-items-center rounded-full text-sm font-bold text-white" @style(['background: ' . $tile[$loop->index % count($tile)]])>{{ strtoupper(mb_substr($nama, 0, 1)) }}</span>
                                 <div class="min-w-0">
                                     <p class="truncate text-sm font-semibold text-[var(--ink)]">{{ $nama }}</p>
                                     @if (data_get($anggota, 'email'))
