@@ -57,7 +57,6 @@
 <div class="kt pf space-y-6"
      x-data="{
         tab: '{{ $startTab }}',
-        preview: null,
         show: false,
         pw: '',
         get score() {
@@ -92,23 +91,14 @@
 
                 {{-- Avatar --}}
                 <div class="relative shrink-0 w-28 h-28">
-                    <img x-show="preview" :src="preview" alt="Preview"
-                         class="w-28 h-28 rounded-3xl object-cover ring-4 ring-white shadow-xl">
-                    <div x-show="!preview" class="w-28 h-28">
-                        @if ($user->photo)
-                            <img src="{{ asset('storage/' . $user->photo) }}" alt="Foto profil"
-                                 class="w-28 h-28 rounded-3xl object-cover ring-4 ring-white shadow-xl">
-                        @else
-                            <div class="pf-grad w-28 h-28 rounded-3xl ring-4 ring-white shadow-xl flex items-center justify-center text-4xl font-extrabold text-white">
-                                {{ strtoupper(substr($user->name, 0, 1)) }}
-                            </div>
-                        @endif
-                    </div>
-                    <button type="button" title="Ganti foto"
-                            @click="tab = 'profile'; $nextTick(() => $refs.photo.click())"
-                            class="absolute -bottom-1 -right-1 w-9 h-9 rounded-xl bg-gray-900 text-white flex items-center justify-center ring-4 ring-white hover:scale-105 transition">
-                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 9a2 2 0 012-2h.93a2 2 0 001.66-.89l.82-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.66.89l.82 1.22a2 2 0 001.66.89H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
-                    </button>
+                    @if ($user->photo)
+                        <img src="{{ asset('storage/' . $user->photo) }}" alt="Foto profil"
+                             class="w-28 h-28 rounded-3xl object-cover ring-4 ring-white shadow-xl">
+                    @else
+                        <div class="pf-grad w-28 h-28 rounded-3xl ring-4 ring-white shadow-xl flex items-center justify-center text-4xl font-extrabold text-white">
+                            {{ strtoupper(substr($user->name, 0, 1)) }}
+                        </div>
+                    @endif
                 </div>
 
                 {{-- Nama & info --}}
@@ -157,7 +147,7 @@
 
     {{-- Panel: Profil --}}
     <form x-show="tab === 'profile'" x-transition.opacity.duration.200ms
-          method="POST" action="{{ route('admin.profile.update') }}" enctype="multipart/form-data"
+          method="POST" action="{{ route('admin.profile.update') }}"
           class="rounded-3xl bg-white border border-gray-100 shadow-sm p-7">
         @csrf
         @method('PUT')
@@ -167,25 +157,7 @@
             <p class="text-sm text-gray-500">Data ini tampil di panel pengelola.</p>
         </div>
 
-        {{-- input file tersembunyi (dipicu tombol kamera / tombol pilih) --}}
-        <input type="file" name="photo" accept="image/*" class="hidden" x-ref="photo"
-               @change="const f = $event.target.files[0]; preview = f ? URL.createObjectURL(f) : null">
-
-        <div class="flex items-center justify-between gap-4 rounded-2xl border border-dashed border-gray-200 bg-gray-50/70 px-5 py-4">
-            <div>
-                <p class="text-sm font-semibold text-gray-800">Foto profil</p>
-                <p class="text-xs text-gray-500 mt-0.5">JPG, PNG, atau WEBP. Maksimal 2 MB.
-                    <span x-show="preview" class="font-semibold" style="color: var(--a-text)">· Foto baru dipilih, klik Simpan.</span>
-                </p>
-            </div>
-            <button type="button" @click="$refs.photo.click()"
-                    class="shrink-0 rounded-xl bg-white border border-gray-200 px-4 py-2 text-sm font-semibold text-gray-700 shadow-sm hover:border-gray-300 transition">
-                Pilih foto
-            </button>
-        </div>
-        @error('photo') <p class="text-red-600 text-xs mt-2">{{ $message }}</p> @enderror
-
-        <div class="grid md:grid-cols-2 gap-5 mt-6">
+        <div class="grid md:grid-cols-2 gap-5">
             <div class="md:col-span-2">
                 <label class="block text-sm font-semibold text-gray-700 mb-1.5">Nama lengkap</label>
                 <div class="relative">

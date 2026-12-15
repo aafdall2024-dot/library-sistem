@@ -214,17 +214,16 @@ Route::middleware(['auth'])->group(function () {
 Route::middleware(['auth', \App\Http\Middleware\AdminMiddleware::class])->group(function () {
     Route::get('/dashboard/admin', [DashboardController::class, 'index'])->name('dashboard.admin');
 
-   // Kelola data petugas → /admin/petugas (route name: petugas.index, petugas.store, dst.)
+    // Kelola data petugas → /admin/petugas (route name: petugas.index, petugas.store, dst.)
     Route::prefix('admin')->group(function () {
         Route::resource('petugas', PetugasController::class)
             ->only(['index', 'store', 'update', 'destroy']);
     });
     Route::middleware(['auth'])->prefix('dashboard/admin')->group(function () {
-    Route::get('/profil', [ProfileController::class, 'show'])->name('admin.profile');
-    Route::put('/profil', [ProfileController::class, 'update'])->name('admin.profile.update');
-    Route::put('/profil/password', [ProfileController::class, 'updatePassword'])->name('admin.profile.password');
-});
-
+        Route::get('/profil', [ProfileController::class, 'show'])->name('admin.profile');
+        Route::put('/profil', [ProfileController::class, 'update'])->name('admin.profile.update');
+        Route::put('/profil/password', [ProfileController::class, 'updatePassword'])->name('admin.profile.password');
+    });
 });
 
 // Manajemen Buku
@@ -261,6 +260,8 @@ Route::prefix('admin')->group(function () {
         ->only(['index', 'store', 'update', 'destroy']);
 
     // Manajemen File Digital (Berkas Digital)
+    Route::post('/file-digital/cek-link', [BerkasDigitalController::class, 'cekLink'])
+        ->name('file-digital.cek-link');
     Route::resource('file-digital', BerkasDigitalController::class)
         ->only(['index', 'store', 'update', 'destroy']);
 

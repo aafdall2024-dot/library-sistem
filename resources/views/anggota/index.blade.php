@@ -114,7 +114,7 @@
             .kt-flash.err { background: var(--danger-soft); color: var(--danger); }
 
             .kt-scroll { overflow-x: auto; }
-            .kt-table { width: 100%; border-collapse: collapse; min-width: 720px; }
+            .kt-table { width: 100%; border-collapse: collapse; min-width: 860px; }
             .kt-table th {
                 text-align: left;
                 font-size: .72rem;
@@ -184,6 +184,7 @@
                 width: min(500px, calc(100% - 2rem));
                 margin: auto;
                 max-height: calc(100% - 2rem);
+                overflow-y: auto;
                 box-shadow: 0 30px 80px rgba(15, 23, 42, .35);
                 background: #fff; color: var(--ink);
             }
@@ -193,6 +194,13 @@
 
             .kt-label { display: block; font-weight: 600; font-size: .88rem; margin-bottom: .4rem; margin-top: .9rem; }
             .kt-foot { display: flex; justify-content: flex-end; gap: .6rem; margin-top: 1.5rem; }
+
+            .kt-section {
+                margin: 1.25rem 0 0; padding-top: 1rem; border-top: 1px dashed var(--line);
+                font-size: .72rem; font-weight: 700; letter-spacing: .06em;
+                text-transform: uppercase; color: var(--muted);
+            }
+            .kt-section:first-of-type { margin-top: 1rem; border-top: 0; padding-top: 0; }
 
             .kt-note {
                 display: flex; gap: .6rem; align-items: flex-start;
@@ -206,13 +214,13 @@
 
         <div class="kt-head">
             <h1>Manajemen Data Anggota</h1>
-            <p>Kelola data anggota perpustakaan yang terdaftar.</p>
+            <p>Kelola akun dan biodata anggota perpustakaan yang terdaftar.</p>
         </div>
 
         <div class="kt-card kt-top">
             <div>
                 <h2>Daftar Anggota</h2>
-                <p>Nomor kartu anggota dibuat otomatis oleh sistem.</p>
+                <p>Menambah anggota otomatis membuat akun (users) dan biodata (anggota). Nomor kartu dibuat otomatis.</p>
             </div>
             <button type="button" class="kt-btn kt-btn-primary" data-open="create">
                 <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
@@ -227,7 +235,7 @@
             <div class="kt-bar">
                 <strong>TABEL ANGGOTA</strong>
                 <form method="GET" class="kt-search" role="search">
-                    <input type="search" name="q" value="{{ $q ?? '' }}" class="kt-input" placeholder="Cari nama / no. kartu / telepon..." aria-label="Cari anggota">
+                    <input type="search" name="q" value="{{ $q ?? '' }}" class="kt-input" placeholder="Cari nama / email / no. kartu / telepon..." aria-label="Cari anggota">
                     <button class="kt-btn kt-btn-ghost" type="submit">Cari</button>
                 </form>
                 <span class="kt-badge">Total: {{ isset($anggotaList) && method_exists($anggotaList, 'total') ? $anggotaList->total() : count($anggotaList ?? []) }} Anggota</span>
@@ -240,6 +248,7 @@
                         <tr>
                             <th>No</th>
                             <th>Nama Anggota</th>
+                            <th>Email</th>
                             <th>No. Kartu</th>
                             <th>Telepon</th>
                             <th>Max Pinjam</th>
@@ -260,6 +269,7 @@
                                     <span class="kt-name">{{ $nama }}</span>
                                 </div>
                             </td>
+                            <td>{{ $a->email_user ?: '-' }}</td>
                             <td><span class="kt-card-no">{{ $a->nomor_kartu_anggota }}</span></td>
                             <td>{{ $a->nomor_telepon ?: '-' }}</td>
                             <td>{{ $a->maksimal_peminjaman }} Buku</td>
@@ -267,6 +277,7 @@
                                 <div class="kt-actions">
                                     <button type="button" class="kt-act edit" data-open="edit"
                                         data-id="{{ $a->id }}" data-nama="{{ $nama === '-' ? '' : $nama }}"
+                                        data-email="{{ $a->email_user ?? '' }}"
                                         data-nomor="{{ $a->nomor_kartu_anggota }}" data-telepon="{{ $a->nomor_telepon ?? '' }}"
                                         data-alamat="{{ $a->alamat ?? '' }}" data-max="{{ $a->maksimal_peminjaman }}">Edit</button>
                                     <button type="button" class="kt-act del" data-delete
@@ -308,11 +319,29 @@
                 <input type="hidden" name="_nomor" id="fNomorHidden" value="{{ old('_nomor') }}">
                 <h3 id="fTitle">Tambah Anggota</h3>
 
+                {{-- ===== Akun (tabel users) ===== --}}
+                <p class="kt-section">Akun Login</p>
+
                 <label class="kt-label" for="fUser">Nama Anggota <span style="color:#dc2626">*</span></label>
                 <input type="text" name="nama_user" id="fUser" maxlength="255"
                     class="kt-input @error('nama_user') is-invalid @enderror"
                     value="{{ old('nama_user') }}" placeholder="Masukkan nama lengkap...">
                 @error('nama_user') <p class="kt-error">{{ $message }}</p> @enderror
+
+                <label class="kt-label" for="fEmail">Email <span style="color:#dc2626">*</span></label>
+                <input type="email" name="email" id="fEmail" maxlength="255"
+                    class="kt-input @error('email') is-invalid @enderror"
+                    value="{{ old('email') }}" placeholder="email@domain.com">
+                @error('email') <p class="kt-error">{{ $message }}</p> @enderror
+
+                <label class="kt-label" for="fPassword">Password <span style="color:#dc2626">*</span> <small id="passInfo" style="color:gray; font-weight:400"></small></label>
+                <input type="password" name="password" id="fPassword" autocomplete="new-password"
+                    class="kt-input @error('password') is-invalid @enderror"
+                    placeholder="Minimal 6 karakter">
+                @error('password') <p class="kt-error">{{ $message }}</p> @enderror
+
+                {{-- ===== Biodata (tabel anggota) ===== --}}
+                <p class="kt-section">Biodata Anggota</p>
 
                 {{-- Nomor kartu: tidak diinput. Saat tambah hanya info, saat edit tampil read-only --}}
                 <div id="wrapNomorInfo" class="kt-note">
@@ -349,8 +378,6 @@
                 </div>
             </form>
         </dialog>
-
-        
     </div>
 </div>
 
@@ -369,6 +396,8 @@
 
         const f = {
             user: document.getElementById('fUser'),
+            email: document.getElementById('fEmail'),
+            password: document.getElementById('fPassword'),
             telepon: document.getElementById('fTelepon'),
             alamat: document.getElementById('fAlamat'),
             max: document.getElementById('fMax'),
@@ -382,6 +411,7 @@
             document.getElementById('fId').value = id || '';
             document.getElementById('fTitle').textContent = edit ? 'Edit Anggota' : 'Tambah Anggota';
             document.getElementById('fSubmit').textContent = edit ? 'Simpan perubahan' : 'Simpan';
+            document.getElementById('passInfo').textContent = edit ? '(Kosongkan jika tidak ingin mengubah password)' : '';
 
             infoBox.hidden = edit;
             readBox.hidden = !edit;
@@ -393,6 +423,8 @@
             d = d || {};
             setMode(mode, d.id, d.nomor);
             f.user.value = d.nama || '';
+            f.email.value = d.email || '';
+            f.password.value = '';
             f.telepon.value = d.telepon || '';
             f.alamat.value = d.alamat || '';
             f.max.value = d.max || '3';
@@ -444,6 +476,7 @@
             if (e.target === dlgForm) dlgForm.close();
         });
 
+        // Validasi gagal: buka lagi modal dengan isian lama & pesan error
         if (root.dataset.hasErrors === '1') {
             setMode(root.dataset.oldMode, root.dataset.oldId, root.dataset.oldNomor);
             dlgForm.showModal();

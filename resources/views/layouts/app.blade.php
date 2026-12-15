@@ -155,6 +155,29 @@
             border-top: 1px solid var(--line);
             vertical-align: middle;
         }
+
+        /* Cegah elemen Alpine (modal, dropdown) sempat tampil sebelum Alpine siap */
+        [x-cloak] {
+            display: none !important;
+        }
+
+        /* space-y-* memberi margin-top ke setiap anak, termasuk overlay modal yang
+           fixed. Akibatnya overlay turun ~24px dan menyisakan celah di atas halaman.
+           Margin itu dinolkan khusus untuk elemen fixed. */
+        [class*="space-y-"]>.fixed {
+            margin-top: 0 !important;
+            margin-bottom: 0 !important;
+        }
+
+        /* Cegah layout melonjak saat scrollbar muncul/hilang ketika modal dibuka */
+        .scroll-stable {
+            scrollbar-gutter: stable;
+        }
+
+        /* Kurangi kedipan pada overlay yang memakai blur saat transisi */
+        .fixed[class*="backdrop-blur"] {
+            will-change: opacity;
+        }
     </style>
     @stack('styles')
 </head>
@@ -236,7 +259,7 @@
     </aside>
 
     <!-- Content Area -->
-    <div class="flex-1 flex flex-col overflow-y-auto">
+    <div class="flex-1 flex flex-col overflow-y-auto scroll-stable">
         <header class="h-16 bg-white border-b border-slate-200 px-8 flex items-center justify-between sticky top-0 z-20">
             <div class="flex items-center gap-3 ml-auto">
 
@@ -315,6 +338,45 @@
         </main>
         @include('partials.konfirmasi-hapus')
     </div>
+
+    {{-- Cegah form terkirim dua kali saat tombol diklik berulang --}}
+    <script>
+        (function () {
+            var KUNCI = 'submitting';
+
+            function setTombol(form, nonaktif) {
+                form.querySelectorAll('button[type="submit"], button:not([type]), input[type="submit"]').forEach(function (b) {
+                    b.disabled = nonaktif;
+                    b.classList.toggle('opacity-60', nonaktif);
+                    b.classList.toggle('cursor-not-allowed', nonaktif);
+                });
+            }
+
+            document.addEventListener('submit', function (e) {
+                var form = e.target;
+                if (!(form instanceof HTMLFormElement) || e.defaultPrevented) return;
+
+                // Submit kedua dan seterusnya diabaikan
+                if (form.dataset[KUNCI] === '1') {
+                    e.preventDefault();
+                    return;
+                }
+                form.dataset[KUNCI] = '1';
+
+                // Ditunda agar nilai tombol submit tetap ikut terkirim
+                setTimeout(function () { setTombol(form, true); }, 0);
+            });
+
+            // Tombol "Kembali" di browser: pulihkan form yang sempat terkunci
+            window.addEventListener('pageshow', function (e) {
+                if (!e.persisted) return;
+                document.querySelectorAll('form').forEach(function (form) {
+                    delete form.dataset[KUNCI];
+                    setTombol(form, false);
+                });
+            });
+        })();
+    </script>
 
     @stack('scripts')
 </body>

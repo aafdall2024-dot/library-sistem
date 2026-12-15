@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -15,7 +16,7 @@ class PetugasController extends Controller
 {
     /**
      * ID role "petugas" di tabel roles.
-     * SESUAIKAN dengan data kamu (sebelumnya di kode lama tertulis 2).
+     * SESUAIKAN dengan data kamu.
      */
     private const ROLE_PETUGAS = 2;
 
@@ -42,13 +43,16 @@ class PetugasController extends Controller
         return view('petugas.index', compact('petugas', 'q', 'totalPetugas', 'totalAktif', 'totalNonaktif'));
     }
 
+    /**
+     * Tambah petugas = insert 1 baris ke tabel users dengan role_id petugas.
+     */
     public function store(Request $request)
     {
         $request->validate($this->rules(), $this->messages());
 
         DB::table('users')->insert([
             'name'       => $request->name,
-            'email'      => $request->email,
+            'email'      => strtolower(trim($request->email)),
             'password'   => bcrypt($request->password),
             'role_id'    => self::ROLE_PETUGAS,
             'status'     => $request->status,
@@ -61,10 +65,10 @@ class PetugasController extends Controller
 
     public function update(Request $request, int $id)
     {
-        $request->validate($this->rules($id), $this->messages());
-
         // Hanya akun petugas yang boleh diubah lewat halaman ini
         abort_if(! $this->query()->where('id', $id)->exists(), 404);
+
+        $request->validate($this->rules($id), $this->messages());
 
         // Cegah akun yang sedang login menonaktifkan dirinya sendiri
         if ($id === (int) Auth::id() && $request->status === 'inactive') {
@@ -75,7 +79,7 @@ class PetugasController extends Controller
 
         $data = [
             'name'       => $request->name,
-            'email'      => $request->email,
+            'email'      => strtolower(trim($request->email)),
             'status'     => $request->status,
             'updated_at' => now(),
         ];
@@ -84,6 +88,7 @@ class PetugasController extends Controller
             $data['password'] = bcrypt($request->password);
         }
 
+        // role_id tetap dikunci lewat query() sehingga tidak bisa berubah
         $this->query()->where('id', $id)->update($data);
 
         return redirect()->route('petugas.index')->with('success', 'Data petugas berhasil diperbarui!');
@@ -98,7 +103,13 @@ class PetugasController extends Controller
 
         abort_if(! $this->query()->where('id', $id)->exists(), 404);
 
-        $this->query()->where('id', $id)->delete();
+        try {
+            $this->query()->where('id', $id)->delete();
+        } catch (QueryException $e) {
+            // Biasanya karena akun masih terpakai di tabel lain (mis. transaksi)
+            return redirect()->route('petugas.index')
+                ->with('error', 'Petugas tidak dapat dihapus karena masih memiliki data terkait. Nonaktifkan saja akunnya.');
+        }
 
         return redirect()->route('petugas.index')->with('success', 'Petugas berhasil dihapus!');
     }

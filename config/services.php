@@ -35,4 +35,8 @@ return [
         ],
     ],
 
+    'google_drive' => [
+        'key' => env('GOOGLE_DRIVE_API_KEY'),
+    ],
+
 ];
