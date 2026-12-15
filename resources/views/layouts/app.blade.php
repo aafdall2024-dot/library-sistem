@@ -26,14 +26,14 @@
         }
 
         .kt {
-            --ink: #0f172a;
-            --muted: #64748b;
-            --line: #eef0f6;
-            --brand: #4f46e5;
-            --brand-soft: #eef2ff;
+            --ink: #1b2337;
+            --muted: #6b7a90;
+            --line: #edf0f5;
+            --brand: #f2783a;
+            --brand-soft: #fff1e8;
             --amber: #b45309;
             --amber-soft: #fff7e6;
-            --danger: #dc2626;
+            --danger: #e5483e;
             --danger-soft: #fef2f2;
             color: var(--ink);
         }
@@ -86,7 +86,7 @@
         .kt-btn-primary {
             background: var(--brand);
             color: #fff;
-            box-shadow: 0 8px 20px rgba(79, 70, 229, .3);
+            box-shadow: 0 8px 20px rgba(242, 120, 58, .3);
         }
 
         .kt-btn-ghost {
@@ -147,7 +147,7 @@
             text-transform: uppercase;
             color: var(--muted);
             padding: 1rem 1.75rem;
-            background: #fafbff;
+            background: #f8fafc;
         }
 
         .kt-table td {
@@ -159,7 +159,7 @@
     @stack('styles')
 </head>
 
-<body class="bg-slate-50 text-slate-800 antialiased flex h-screen overflow-hidden">
+<body class="bg-[#f2f3f7] text-slate-800 antialiased flex h-screen overflow-hidden">
 
     @php
     // Daftar menu: label, url, pola route untuk status aktif, path ikon (heroicons outline)
@@ -180,7 +180,7 @@
     @endphp
 
     <!-- Sidebar -->
-    <aside class="w-64 h-screen sticky top-0 flex flex-col bg-gradient-to-b from-[#232850] to-[#0e1129] z-40 shadow-xl">
+    <aside class="w-64 h-screen sticky top-0 flex flex-col bg-gradient-to-b from-[#0f4c75] to-[#0a3556] z-40 shadow-xl">
 
         <!-- Header / Logo -->
         <div class="px-5 py-5 flex items-center gap-3 flex-shrink-0">
@@ -191,7 +191,7 @@
             </div>
             <div class="leading-tight">
                 <p class="font-extrabold text-white text-base tracking-wide">perpustakaan</p>
-                <p class="text-[11px] text-indigo-200/70 font-medium">Panel Pengelola</p>
+                <p class="text-[11px] text-sky-200/70 font-medium">Panel Pengelola</p>
             </div>
         </div>
 
@@ -200,11 +200,14 @@
             @foreach ($menus as [$label, $href, $patterns, $icon])
             @php $active = Request::is(...$patterns); @endphp
             <a href="{{ $href }}"
-                class="flex items-center gap-3 px-3.5 py-2 rounded-xl transition-all duration-200
+                class="relative flex items-center gap-3 px-3.5 py-2 rounded-xl transition-all duration-200
                     {{ $active
-                        ? 'bg-blue-500 text-white font-semibold shadow-lg shadow-blue-600/40'
-                        : 'text-indigo-100/75 hover:bg-white/10 hover:text-white' }}">
-                <svg class="w-[18px] h-[18px] flex-shrink-0 {{ $active ? 'text-white' : 'text-indigo-200/70' }}" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        ? 'bg-white/12 text-white font-semibold'
+                        : 'text-sky-100/75 hover:bg-white/10 hover:text-white' }}">
+                @if ($active)
+                <span class="absolute -left-3 top-1/2 h-6 w-1 -translate-y-1/2 rounded-r bg-orange-400"></span>
+                @endif
+                <svg class="w-[18px] h-[18px] flex-shrink-0 {{ $active ? 'text-orange-300' : 'text-sky-200/70' }}" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="{{ $icon }}" />
                 </svg>
                 <span>{{ $label }}</span>
@@ -216,12 +219,12 @@
         <div class="p-4 flex-shrink-0 space-y-3">
             <div class="rounded-xl bg-white/10 ring-1 ring-white/10 px-4 py-3">
                 <p class="text-xs font-bold text-white">Akses admin</p>
-                <p class="text-[11px] text-indigo-100/70 mt-0.5 leading-snug">Kelola koleksi, tinjau peminjaman.</p>
+                <p class="text-[11px] text-sky-100/70 mt-0.5 leading-snug">Kelola koleksi, tinjau peminjaman.</p>
             </div>
 
             <form action="{{ route('logout') }}" method="POST">
                 @csrf
-                <button type="submit" class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-indigo-100/80 hover:bg-rose-500/20 hover:text-rose-200 font-medium text-[13.5px] transition">
+                <button type="submit" class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sky-100/80 hover:bg-rose-500/20 hover:text-rose-200 font-medium text-[13.5px] transition">
                     <svg class="w-[18px] h-[18px]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
                     </svg>
@@ -241,12 +244,12 @@
 
                     {{-- Tombol --}}
                     <button type="button" @click="open = !open"
-                        class="flex items-center gap-3 rounded-full py-1 pl-1 pr-3 transition hover:bg-slate-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-300"
+                        class="flex items-center gap-3 rounded-full py-1 pl-1 pr-3 transition hover:bg-slate-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-orange-300"
                         :aria-expanded="open" aria-haspopup="true">
                         @if (Auth::user()?->photo)
                         <img src="{{ asset('storage/' . Auth::user()->photo) }}" alt="Foto profil" class="h-9 w-9 rounded-full object-cover">
                         @else
-                        <span class="grid h-9 w-9 place-items-center rounded-full bg-indigo-100 text-sm font-bold text-indigo-700">
+                        <span class="grid h-9 w-9 place-items-center rounded-full bg-orange-100 text-sm font-bold text-orange-600">
                             {{ strtoupper(substr(Auth::user()->name ?? 'A', 0, 1)) }}
                         </span>
                         @endif
@@ -281,7 +284,7 @@
                         <div class="p-1.5">
                             <a href="{{ route('admin.profile') }}" role="menuitem"
                                 class="flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition
-                              {{ request()->routeIs('admin.profile') ? 'bg-indigo-50 text-indigo-700' : 'text-slate-700 hover:bg-slate-100' }}">
+                              {{ request()->routeIs('admin.profile') ? 'bg-orange-50 text-orange-700' : 'text-slate-700 hover:bg-slate-100' }}">
                                 <svg class="h-[18px] w-[18px]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
                                 </svg>
