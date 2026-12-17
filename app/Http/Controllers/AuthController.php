@@ -2,13 +2,17 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
-use App\Models\User;
 
 class AuthController extends Controller
 {
+    private const ROLE_ADMIN = 1;
+    private const ROLE_ANGGOTA = 3;
+
     public function showLoginForm()
     {
         return view('auth.login');
@@ -17,37 +21,32 @@ class AuthController extends Controller
     public function login(Request $request)
     {
         $request->validate([
-            'email' => ['required', 'email'],
+            'email'    => ['required', 'email'],
             'password' => ['required'],
         ]);
 
         $user = User::where('email', $request->email)->first();
 
-        // Cek password asli yang terenkripsi di database
-        if ($user && Hash::check($request->password, $user->password)) {
-
-            // Cek status aktif (opsional, jika kolom status ada di tabel users)
-            if (isset($user->status) && $user->status === 'inactive') {
-                return back()->withErrors([
-                    'email' => 'Akun Anda berstatus nonaktif. Silakan hubungi Administrator.',
-                ])->onlyInput('email');
-            }
-
-            Auth::login($user);
-            $request->session()->regenerate();
-
-            // Jika Admin (role_id == 1), masuk ke Dashboard Admin
-            if ($user->role_id == 1) {
-                return redirect()->intended('/dashboard/admin'); 
-            }
-
-            // Jika Anggota biasa (role_id != 1), arahkan ke dashboard/beranda anggota
-            return redirect()->intended('/dashboard/anggota');
+        if (!$user || !Hash::check($request->password, $user->password)) {
+            return back()->withErrors([
+                'email' => 'Email atau kata sandi yang Anda masukkan salah.',
+            ])->onlyInput('email');
         }
 
-        return back()->withErrors([
-            'email' => 'Email atau kata sandi yang Anda masukkan salah.',
-        ])->onlyInput('email');
+        if ($user->status === 'inactive') {
+            return back()->withErrors([
+                'email' => 'Akun Anda berstatus nonaktif. Silakan hubungi Administrator.',
+            ])->onlyInput('email');
+        }
+
+        Auth::login($user, $request->boolean('remember'));
+        $request->session()->regenerate();
+
+        if ($user->role_id == self::ROLE_ADMIN) {
+            return redirect()->intended('/dashboard/admin');
+        }
+
+        return redirect()->intended('/dashboard/anggota');
     }
 
     public function showRegistrationForm()
@@ -58,23 +57,36 @@ class AuthController extends Controller
     public function register(Request $request)
     {
         $request->validate([
-            'name' => ['required', 'string', 'max:255'],
-            'email' => ['required', 'string', 'email', 'max:255', 'unique:users'],
-            'password' => ['required', 'string', 'min:6', 'confirmed'],
+            'name'     => ['required', 'string', 'max:255'],
+            'email'    => ['required', 'string', 'email', 'max:255', 'unique:users'],
+            'password' => ['required', 'string', 'min:8', 'confirmed'],
         ]);
 
-        $user = User::create([
-            'name' => $request->name,
-            'email' => $request->email,
-            'password' => Hash::make($request->password), 
-            'role_id' => 2, // Role default untuk anggota biasa
-            'status' => 'active',
-        ]);
+        // Akun (users) dan biodata (anggota) dibuat sekaligus
+        $user = DB::transaction(function () use ($request) {
+            $user = User::create([
+                'name'     => $request->name,
+                'email'    => strtolower($request->email),
+                'password' => Hash::make($request->password),
+                'role_id'  => self::ROLE_ANGGOTA,
+                'status'   => 'active',
+            ]);
+
+            DB::table('anggota')->insert([
+                'user_id'             => $user->id,
+                'nomor_kartu_anggota' => $this->generateNomorKartu(),
+                'maksimal_peminjaman' => 3,
+                'created_at'          => now(),
+                'updated_at'          => now(),
+            ]);
+
+            return $user;
+        });
 
         Auth::login($user);
         $request->session()->regenerate();
 
-        return redirect('/dashboard');
+        return redirect('/dashboard/anggota');
     }
 
     public function logout(Request $request)
@@ -82,38 +94,19 @@ class AuthController extends Controller
         Auth::logout();
         $request->session()->invalidate();
         $request->session()->regenerateToken();
+
         return redirect('/');
     }
 
-    public function authenticate(Request $request)
+    private function generateNomorKartu(): string
     {
-        // Method alternatif jika form login Anda mengarah ke sini
-        $credentials = $request->validate([
-            'email' => ['required', 'email'],
-            'password' => ['required'],
-        ]);
+        $terbesar = DB::table('anggota')
+            ->where('nomor_kartu_anggota', 'like', 'KRT-%')
+            ->lockForUpdate()
+            ->pluck('nomor_kartu_anggota')
+            ->map(fn ($nomor) => preg_match('/(\d+)$/', $nomor, $m) ? (int) $m[1] : 0)
+            ->max() ?? 0;
 
-        if (Auth::attempt($credentials, $request->boolean('remember'))) {
-            $request->session()->regenerate();
-            $user = Auth::user();
-
-            if (isset($user->status) && $user->status === 'inactive') {
-                Auth::logout();
-                return back()->withErrors([
-                    'email' => 'Akun Anda tidak aktif.',
-                ])->onlyInput('email');
-            }
-
-            // Arahkan berdasarkan role
-            if ($user->role_id == 1) {
-                return redirect()->intended('/admin/dashboard');
-            } else {
-                return redirect()->intended('/dashboard');
-            }
-        }
-
-        return back()->withErrors([
-            'email' => 'Email atau kata sandi yang Anda masukkan salah.',
-        ])->onlyInput('email');
+        return 'KRT-' . str_pad($terbesar + 1, 4, '0', STR_PAD_LEFT);
     }
 }

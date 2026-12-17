@@ -24,7 +24,12 @@ class AnggotaController extends Controller
 
         $anggotaList = DB::table('anggota')
             ->join('users', 'anggota.user_id', '=', 'users.id')
-            ->select('anggota.*', 'users.name as nama_user', 'users.email as email_user')
+            ->select(
+                'anggota.*',
+                'users.name as nama_user',
+                'users.email as email_user',
+                'users.status as status_user'
+            )
             ->when($q, function ($query, $q) {
                 return $query->where(function ($sub) use ($q) {
                     $sub->where('users.name', 'like', '%' . $q . '%')
@@ -42,7 +47,7 @@ class AnggotaController extends Controller
 
     /**
      * Tambah anggota = insert ke 2 tabel sekaligus dalam satu transaksi:
-     *  1) users   -> akun login (nama, email, password, role anggota)
+     *  1) users   -> akun login (nama, email, password, role anggota, status)
      *  2) anggota -> biodata (nomor kartu, telepon, alamat, maks. pinjam)
      */
     public function store(Request $request)
@@ -58,7 +63,7 @@ class AnggotaController extends Controller
                 'email'      => strtolower(trim($request->email)),
                 'password'   => bcrypt($request->password),
                 'role_id'    => self::ROLE_ANGGOTA,
-                'status'     => 'active',
+                'status'     => $request->status,
                 'created_at' => now(),
                 'updated_at' => now(),
             ]);
@@ -95,6 +100,7 @@ class AnggotaController extends Controller
             $userData = [
                 'name'       => $request->nama_user,
                 'email'      => strtolower(trim($request->email)),
+                'status'     => $request->status,
                 'updated_at' => now(),
             ];
 
@@ -170,6 +176,7 @@ class AnggotaController extends Controller
             'nama_user'           => ['required', 'string', 'max:255'],
             'email'               => ['required', 'email', 'max:255', Rule::unique('users', 'email')->ignore($userId)],
             'password'            => [$userId ? 'nullable' : 'required', 'string', 'min:6'],
+            'status'              => ['required', Rule::in(['active', 'inactive'])],
             'nomor_telepon'       => ['nullable', 'string', 'max:20', 'regex:/^[0-9+\-\s]+$/'],
             'alamat'              => ['nullable', 'string', 'max:500'],
             'maksimal_peminjaman' => ['required', 'integer', 'min:1', 'max:20'],
@@ -189,6 +196,8 @@ class AnggotaController extends Controller
             'password.required'            => 'Password wajib diisi.',
             'password.string'              => 'Password harus berupa teks.',
             'password.min'                 => 'Password minimal 6 karakter.',
+            'status.required'              => 'Status wajib dipilih.',
+            'status.in'                    => 'Status harus Active atau Inactive.',
             'nomor_telepon.string'         => 'Nomor telepon harus berupa teks.',
             'nomor_telepon.max'            => 'Nomor telepon maksimal 20 karakter.',
             'nomor_telepon.regex'          => 'Nomor telepon hanya boleh berisi angka, spasi, tanda + dan -.',

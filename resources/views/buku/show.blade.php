@@ -12,6 +12,7 @@
         'id'           => (string) old('_id', ''),
         'rak_id'       => (string) old('rak_id', ''),
         'kode_barcode' => (string) old('kode_barcode', ''),
+        'jumlah'       => (string) old('jumlah', '1'),
         'kondisi'      => (string) old('kondisi', 'baik'),
         'status'       => (string) old('status', 'tersedia'),
     ];
@@ -24,9 +25,31 @@
         mode: @js(old('_mode', 'add')),
         base: @js(url('/admin/eksemplar')),
         f: @js($formAwal),
-        openAdd() { this.mode = 'add'; this.showErr = false; this.f = { id: '', rak_id: '', kode_barcode: '', kondisi: 'baik', status: 'tersedia' }; this.open = true; },
+        isbn: @js(trim((string) $buku->isbn)),
+        huruf: @js(strtoupper(substr(preg_replace('/[^A-Za-z0-9]/', '', \Illuminate\Support\Str::ascii($buku->judul)), 0, 3)) ?: 'BKU'),
+        kodeAda: @js($eksemplarList->pluck('kode_barcode')->values()),
+        openAdd() { this.mode = 'add'; this.showErr = false; this.f = { id: '', rak_id: '', kode_barcode: '', jumlah: '1', kondisi: 'baik', status: 'tersedia' }; this.open = true; },
         openEdit(d) { this.mode = 'edit'; this.showErr = false; this.f = { ...d }; this.open = true; },
-        get action() { return this.mode === 'add' ? this.base : this.base + '/' + this.f.id; }
+        get action() { return this.mode === 'add' ? this.base : this.base + '/' + this.f.id; },
+        // Perkiraan kode yang akan dibuat (kode pasti ditentukan saat disimpan)
+        get contohKode() {
+            let awalan = this.isbn;
+            if (!awalan) {
+                const cocok = this.kodeAda.map(k => String(k).match(/^(?:[A-Z0-9]{1,3}-)?([1-9]{6})-(?:[A-Z0-9]{1,3}-)?\d+$/)).find(Boolean);
+                if (!cocok) return this.huruf + '-(angka acak 1-9)-01, -02, dan seterusnya';
+                awalan = cocok[1];
+            }
+            const nomor = this.kodeAda.map(k => String(k))
+                .map(k => k.startsWith(awalan + '-') ? k : k.replace(/^[A-Z0-9]{1,3}-/, ''))
+                .filter(k => k.startsWith(awalan + '-'))
+                .map(k => k.slice(awalan.length + 1).replace(/^[A-Z0-9]{1,3}-/, ''))
+                .filter(s => /^\d+$/.test(s))
+                .map(Number);
+            const mulai = Math.max(0, ...nomor) + 1;
+            const jumlah = Math.min(100, Math.max(1, parseInt(this.f.jumlah) || 1));
+            const kode = n => this.huruf + '-' + awalan + '-' + String(n).padStart(2, '0');
+            return jumlah === 1 ? kode(mulai) : kode(mulai) + ' sampai ' + kode(mulai + jumlah - 1);
+        }
     }"
     @keydown.escape.window="open = false">
 
@@ -66,7 +89,7 @@
                     <dd class="font-medium text-slate-900">: {{ $buku->nama_kategori ?: '-' }}</dd>
 
                     <dt class="text-slate-500">Tahun terbit</dt>
-                    <dd class="font-medium text-slate-900">: {{ $buku->tahun_terbit }}</dd>
+                    <dd class="font-medium text-slate-900">: {{ $buku->tahun_terbit ?: '-' }}</dd>
 
                     <dt class="text-slate-500">ISBN</dt>
                     <dd class="font-medium text-slate-900 tabular-nums">: {{ $buku->isbn ?: '-' }}</dd>
@@ -105,7 +128,8 @@
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-100">
-                @forelse($eksemplarList as $e)
+                {{-- Diurutkan berdasarkan nomor urut di akhir kode --}}
+                @forelse($eksemplarList->sortBy(fn($x) => (int) \Illuminate\Support\Str::afterLast($x->kode_barcode, '-'))->values() as $e)
                     @php
                         $kondisiCls = $e->kondisi == 'baik' ? 'bg-emerald-50 text-emerald-700' : ($e->kondisi == 'rusak' ? 'bg-amber-50 text-amber-700' : 'bg-rose-50 text-rose-700');
                         $statusCls  = $e->status == 'tersedia' ? 'bg-indigo-50 text-indigo-700' : ($e->status == 'dipinjam' ? 'bg-blue-50 text-blue-700' : 'bg-purple-50 text-purple-700');
@@ -146,7 +170,7 @@
     {{-- ===== Modal tambah / edit eksemplar ===== --}}
     <div x-show="open" x-cloak class="fixed inset-0 z-50 flex items-center justify-center p-4" role="dialog" aria-modal="true">
         <div class="absolute inset-0 bg-slate-900/50 backdrop-blur-sm" @click="open = false"></div>
-        <div class="relative w-full max-w-md bg-white rounded-2xl shadow-2xl p-6">
+        <div class="relative w-full max-w-md max-h-[92vh] overflow-y-auto bg-white rounded-2xl shadow-2xl p-6">
             <form :action="action" method="POST" novalidate>
                 @csrf
                 <template x-if="mode === 'edit'"><input type="hidden" name="_method" value="PUT"></template>
@@ -160,12 +184,32 @@
                 @error('buku_id') <p x-show="showErr" class="mb-3 text-xs text-rose-600">{{ $message }}</p> @enderror
 
                 <div class="space-y-3">
-                    <div>
-                        <label for="e-barcode" class="block text-sm font-medium text-slate-700 mb-1.5">Kode eksemplar <span class="text-rose-600">*</span></label>
-                        <input id="e-barcode" type="text" name="kode_barcode" x-model="f.kode_barcode" placeholder="EKS-0001"
-                            class="w-full rounded-lg border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:border-[#0a2a63] focus:ring-4 focus:ring-blue-900/10">
-                        @error('kode_barcode') <p x-show="showErr" class="mt-1 text-xs text-rose-600">{{ $message }}</p> @enderror
-                    </div>
+                    {{-- Tambah: jumlah unit + kode otomatis --}}
+                    <template x-if="mode === 'add'">
+                        <div class="space-y-3">
+                            <div>
+                                <label for="e-jumlah" class="block text-sm font-medium text-slate-700 mb-1.5">Jumlah unit <span class="text-rose-600">*</span></label>
+                                <input id="e-jumlah" type="number" name="jumlah" min="1" max="100" x-model="f.jumlah"
+                                    class="w-full rounded-lg border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:border-[#0a2a63] focus:ring-4 focus:ring-blue-900/10">
+                                @error('jumlah') <p x-show="showErr" class="mt-1 text-xs text-rose-600">{{ $message }}</p> @enderror
+                            </div>
+                            <div class="rounded-lg bg-slate-50 border border-slate-200 px-3.5 py-2.5">
+                                <p class="text-xs text-slate-500">Kode eksemplar dibuat otomatis</p>
+                                <p class="mt-0.5 text-sm font-mono font-semibold text-slate-800 break-all" x-text="contohKode"></p>
+                            </div>
+                        </div>
+                    </template>
+
+                    {{-- Edit: kode masih bisa diperbaiki --}}
+                    <template x-if="mode === 'edit'">
+                        <div>
+                            <label for="e-barcode" class="block text-sm font-medium text-slate-700 mb-1.5">Kode eksemplar <span class="text-rose-600">*</span></label>
+                            <input id="e-barcode" type="text" name="kode_barcode" x-model="f.kode_barcode"
+                                class="w-full rounded-lg border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:border-[#0a2a63] focus:ring-4 focus:ring-blue-900/10">
+                            @error('kode_barcode') <p x-show="showErr" class="mt-1 text-xs text-rose-600">{{ $message }}</p> @enderror
+                        </div>
+                    </template>
+
                     <div>
                         <label for="e-rak" class="block text-sm font-medium text-slate-700 mb-1.5">Rak buku <span class="text-rose-600">*</span></label>
                         <select id="e-rak" name="rak_id" x-model="f.rak_id"

@@ -27,17 +27,13 @@ class BukuController extends Controller
         $penerbitList = DB::table('penerbit')->orderBy('nama_penerbit')->get();
 
         // Daftar kategori untuk dropdown filter & pilihan di form
-        $urut = Schema::hasColumn('kategori', 'nama_kategori')
-            ? 'nama_kategori'
-            : (Schema::hasColumn('kategori', 'nama') ? 'nama' : 'id');
-
-        $kategoriList = DB::table('kategori')->orderBy($urut)->get();
+        $kategoriList = DB::table('kategori')->orderBy($this->kolomKategori())->get();
 
         // Daftar penulis untuk pilihan di form
         $kolomPenulis = $this->kolomPenulis();
 
         $penulisList = DB::table('penulis')
-            ->select('id', DB::raw("$kolomPenulis as nama_penulis"))
+            ->select('id', DB::raw("$kolomPenulis as nama_penulis"), DB::raw('COALESCE(email, no_telepon) as kontak'))
             ->orderBy($kolomPenulis)
             ->get();
 
@@ -46,19 +42,19 @@ class BukuController extends Controller
 
     /**
      * Aturan validasi form buku (dipakai store & update).
-     * ISBN tidak wajib (ada buku yang memang tidak punya ISBN).
+     * ISBN, penerbit, dan tahun terbit tidak wajib.
      */
     private function rules($id = null): array
     {
         return [
             'isbn'             => ['nullable', 'string', 'max:50', 'unique:buku,isbn' . ($id ? ',' . $id : '')],
             'judul'            => ['required', 'string', 'max:255'],
-            'publisher_id'     => ['required', 'integer', 'exists:penerbit,id'],
+            'publisher_id'     => ['nullable', 'integer', 'exists:penerbit,id'],
             'kategori_ids'     => ['required', 'array', 'min:1'],
             'kategori_ids.*'   => ['integer', 'exists:kategori,id'],
             'penulis_ids'      => ['required', 'array', 'min:1'],
             'penulis_ids.*'    => ['integer', 'exists:penulis,id'],
-            'tahun_terbit'     => ['required', 'integer', 'digits:4'],
+            'tahun_terbit'     => ['nullable', 'integer', 'digits:4'],
             'edisi'            => ['nullable', 'string', 'max:50'],
             'bahasa'           => ['nullable', 'string', 'max:50'],
             'jumlah_halaman'   => ['required', 'integer', 'min:1'],
@@ -104,32 +100,46 @@ class BukuController extends Controller
         ];
     }
 
+    /**
+     * Ambil data kolom buku dari form (dipakai store & update).
+     */
+    private function dataBuku(Request $request): array
+    {
+        return [
+            'isbn'           => $request->filled('isbn') ? trim($request->isbn) : null,
+            'judul'          => $request->judul,
+            'deskripsi'      => $request->deskripsi,
+            'tahun_terbit'   => $request->filled('tahun_terbit') ? (int) $request->tahun_terbit : null,
+            'edisi'          => $request->edisi,
+            'bahasa'         => $request->bahasa,
+            'jumlah_halaman' => $request->jumlah_halaman,
+            'publisher_id'   => $request->filled('publisher_id') ? (int) $request->publisher_id : null,
+        ];
+    }
+
+    private function uploadCover(Request $request): ?string
+    {
+        if (!$request->hasFile('cover')) {
+            return null;
+        }
+
+        $file = $request->file('cover');
+        $filename = time() . '_' . $file->getClientOriginalName();
+        $file->move(public_path('uploads/covers'), $filename);
+
+        return 'uploads/covers/' . $filename;
+    }
+
     public function store(Request $request)
     {
         $request->validate($this->rules(), $this->messages(), $this->attributes());
 
-        $coverPath = null;
-
-        // Proses upload file cover jika ada
-        if ($request->hasFile('cover')) {
-            $file = $request->file('cover');
-            $filename = time() . '_' . $file->getClientOriginalName();
-            $file->move(public_path('uploads/covers'), $filename);
-            $coverPath = 'uploads/covers/' . $filename;
-        }
+        $coverPath = $this->uploadCover($request);
 
         DB::transaction(function () use ($request, $coverPath) {
-            $bukuId = DB::table('buku')->insertGetId([
-                'isbn' => $request->filled('isbn') ? trim($request->isbn) : null,
-                'judul' => $request->judul,
-                'deskripsi' => $request->deskripsi,
-                'tahun_terbit' => $request->tahun_terbit,
-                'edisi' => $request->edisi,
-                'bahasa' => $request->bahasa,
-                'jumlah_halaman' => $request->jumlah_halaman,
-                'cover' => $coverPath,
-                'publisher_id' => $request->publisher_id,
-                'total_stok' => 0,
+            $bukuId = DB::table('buku')->insertGetId($this->dataBuku($request) + [
+                'cover'         => $coverPath,
+                'total_stok'    => 0,
                 'stok_tersedia' => 0,
             ]);
 
@@ -144,23 +154,11 @@ class BukuController extends Controller
     {
         $request->validate($this->rules($id), $this->messages(), $this->attributes());
 
-        $data = [
-            'isbn' => $request->filled('isbn') ? trim($request->isbn) : null,
-            'judul' => $request->judul,
-            'tahun_terbit' => $request->tahun_terbit,
-            'edisi' => $request->edisi,
-            'bahasa' => $request->bahasa,
-            'jumlah_halaman' => $request->jumlah_halaman,
-            'publisher_id' => $request->publisher_id,
-            'deskripsi' => $request->deskripsi,
-        ];
+        $data = $this->dataBuku($request);
 
-        // Jika user mengunggah file cover baru
-        if ($request->hasFile('cover')) {
-            $file = $request->file('cover');
-            $filename = time() . '_' . $file->getClientOriginalName();
-            $file->move(public_path('uploads/covers'), $filename);
-            $data['cover'] = 'uploads/covers/' . $filename;
+        // Cover hanya diganti kalau ada file baru
+        if ($coverPath = $this->uploadCover($request)) {
+            $data['cover'] = $coverPath;
         }
 
         DB::transaction(function () use ($request, $id, $data) {
@@ -202,6 +200,16 @@ class BukuController extends Controller
         return Schema::hasColumn('penulis', 'nama_penulis')
             ? 'nama_penulis'
             : (Schema::hasColumn('penulis', 'nama') ? 'nama' : 'id');
+    }
+
+    /**
+     * Nama kolom kategori yang dipakai di tabel kategori.
+     */
+    private function kolomKategori(): string
+    {
+        return Schema::hasColumn('kategori', 'nama_kategori')
+            ? 'nama_kategori'
+            : (Schema::hasColumn('kategori', 'nama') ? 'nama' : 'id');
     }
 
     /**
@@ -251,9 +259,7 @@ class BukuController extends Controller
             ->firstOrFail();
 
         // Ambil nama kategori dari tabel pivot buku_kategori
-        $kolomKat = Schema::hasColumn('kategori', 'nama_kategori')
-            ? 'nama_kategori'
-            : (Schema::hasColumn('kategori', 'nama') ? 'nama' : 'id');
+        $kolomKat = $this->kolomKategori();
 
         $kategoriNama = DB::table('buku_kategori as bk')
             ->join('kategori as k', 'k.id', '=', 'bk.kategori_id')
@@ -312,9 +318,7 @@ class BukuController extends Controller
         $penerbit = DB::table('penerbit')->get()
             ->mapWithKeys(fn($p) => [mb_strtolower(trim($p->nama_penerbit)) => $p->id]);
 
-        $kolomKat = Schema::hasColumn('kategori', 'nama_kategori')
-            ? 'nama_kategori'
-            : (Schema::hasColumn('kategori', 'nama') ? 'nama' : 'id');
+        $kolomKat = $this->kolomKategori();
 
         $kategori = DB::table('kategori')->get()
             ->mapWithKeys(fn($k) => [mb_strtolower(trim($k->$kolomKat)) => $k->id]);
@@ -334,22 +338,25 @@ class BukuController extends Controller
 
         DB::transaction(function () use ($rows, $penerbit, $kategori, $penulis, $isbnAda, &$berhasil, &$dilewati, &$seen) {
             foreach ($rows as $i => $r) {
-                $no    = $i + 1;
-                $isbn  = trim($r['isbn'] ?? '');
-                $judul = trim($r['judul'] ?? '');
-                $tahun = trim($r['tahun_terbit'] ?? '');
-                $pubId = $penerbit[mb_strtolower(trim($r['penerbit'] ?? ''))] ?? null;
+                $no      = $i + 1;
+                $isbn    = trim($r['isbn'] ?? '');
+                $judul   = trim($r['judul'] ?? '');
+                $tahun   = trim($r['tahun_terbit'] ?? '');
+                $namaPub = trim($r['penerbit'] ?? '');
+                $pubId   = $namaPub !== '' ? ($penerbit[mb_strtolower($namaPub)] ?? null) : null;
 
                 if ($judul === '') {
                     $dilewati[] = "Baris $no: judul kosong";
                     continue;
                 }
-                if (!preg_match('/^\d{4}$/', $tahun)) {
+                // Tahun boleh kosong, tapi kalau diisi harus 4 digit
+                if ($tahun !== '' && !preg_match('/^\d{4}$/', $tahun)) {
                     $dilewati[] = "Baris $no: tahun tidak valid";
                     continue;
                 }
-                if (!$pubId) {
-                    $dilewati[] = "Baris $no: penerbit \"" . ($r['penerbit'] ?? '') . "\" tidak ditemukan";
+                // Penerbit boleh kosong, tapi kalau diisi harus terdaftar
+                if ($namaPub !== '' && !$pubId) {
+                    $dilewati[] = "Baris $no: penerbit \"$namaPub\" tidak ditemukan";
                     continue;
                 }
 
@@ -369,7 +376,7 @@ class BukuController extends Controller
                     'isbn'           => $isbn,
                     'judul'          => $judul,
                     'deskripsi'      => $r['deskripsi'] ?? null,
-                    'tahun_terbit'   => (int) $tahun,
+                    'tahun_terbit'   => $tahun !== '' ? (int) $tahun : null,
                     'edisi'          => $r['edisi'] ?? null,
                     'bahasa'         => $r['bahasa'] ?? null,
                     'jumlah_halaman' => is_numeric($r['jumlah_halaman'] ?? null) ? (int) $r['jumlah_halaman'] : null,

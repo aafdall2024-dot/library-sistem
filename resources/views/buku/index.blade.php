@@ -3,11 +3,58 @@
 @section('title', 'Manajemen Buku — Library Sistem')
 
 @section('content')
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/select2/4.0.13/css/select2.min.css">
 <style>
     [x-cloak] {
         display: none !important;
     }
+
+    .buku-select .select2-container--default .select2-selection--multiple {
+        min-height: 44px;
+        border: 1px solid #cbd5e1;
+        border-radius: .5rem;
+        padding: 3px 6px 6px;
+        font-size: .875rem;
+    }
+
+    .buku-select .select2-container--default.select2-container--focus .select2-selection--multiple {
+        border-color: #0a2a63;
+        box-shadow: 0 0 0 4px rgba(30, 58, 138, .1);
+    }
+
+    .buku-select .select2-container--default .select2-selection--multiple .select2-selection__choice {
+        background: #0a2a63;
+        border: 0;
+        border-radius: 9999px;
+        color: #fff;
+        padding: 3px 10px;
+    }
+
+    .buku-select .select2-container--default .select2-selection--multiple .select2-selection__choice__remove {
+        color: #fff;
+        margin-right: 6px;
+    }
+
+    .buku-select .select2-container--default .select2-results__option--highlighted[aria-selected] {
+        background: #0a2a63;
+    }
+
+    .buku-select .select2-dropdown {
+        border-color: #cbd5e1;
+        font-size: .875rem;
+    }
+
+    .buku-select.is-invalid .select2-selection--multiple {
+        border-color: #fb7185 !important;
+    }
 </style>
+
+{{-- jQuery + Select2. noConflict supaya tidak bentrok dengan jQuery lain di layout --}}
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jquery/3.7.1/jquery.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/select2/4.0.13/js/select2.min.js"></script>
+<script>
+    window.jqBuku = window.jQuery.noConflict(true);
+</script>
 
 <div class="max-w-7xl w-full mx-auto pb-12 space-y-6"
     x-data="{
@@ -38,14 +85,38 @@
             // Validasi gagal: buka lagi modal dengan data yang tadi diisi
             this.mode = @js(old('_mode'));
             this.f = { ...this.blank, ...@js(collect(old())->except(['_token', '_mode', '_id'])->all()), id: @js(old('_id', '')), kategori_ids: @js(array_map('strval', (array) old('kategori_ids', []))), penulis_ids: @js(array_map('strval', (array) old('penulis_ids', []))) };
+            this.f.publisher_id = this.f.publisher_id || '';
             this.open = true;
             @endif
+            this.$nextTick(() => this.initSelect());
         },
+
+        initSelect() {
+            const $ = window.jqBuku;
+            [['kategori', 'kategori_ids', 'Pilih kategori'], ['penulis', 'penulis_ids', 'Pilih penulis']].forEach(([ref, key, hint]) => {
+                const el = this.$refs[ref];
+                if (!el) return;
+                $(el).select2({ width: '100%', placeholder: hint, closeOnSelect: false, dropdownParent: $(el).parent() })
+                    .on('change', () => { this.f[key] = $(el).val() || []; });
+            });
+            this.syncSelect();
+        },
+        // Samakan pilihan Select2 dengan isi form
+        syncSelect() {
+            const $ = window.jqBuku;
+            if (this.$refs.kategori) $(this.$refs.kategori).val([...(this.f.kategori_ids || [])]).trigger('change.select2');
+            if (this.$refs.penulis) $(this.$refs.penulis).val([...(this.f.penulis_ids || [])]).trigger('change.select2');
+        },
+        closeSelect() {
+            const $ = window.jqBuku;
+            [this.$refs.kategori, this.$refs.penulis].forEach(el => { if (el && $(el).data('select2')) $(el).select2('close'); });
+        },
+        closeModal() { this.closeSelect(); this.open = false; },
 
         reset() { this.preview = null; this.fileName = ''; if (this.$refs.cover) this.$refs.cover.value = ''; },
         resetFilter() { this.q = ''; this.kat = ''; this.pub = ''; },
-        openAdd() { this.mode = 'add'; this.f = { ...this.blank, kategori_ids: [], penulis_ids: [] }; this.reset(); this.open = true; },
-        openEdit(d) { this.mode = 'edit'; this.f = { ...this.blank, ...d, kategori_ids: [...(d.kategori_ids || [])], penulis_ids: [...(d.penulis_ids || [])] }; this.reset(); this.open = true; },
+        openAdd() { this.mode = 'add'; this.f = { ...this.blank, kategori_ids: [], penulis_ids: [] }; this.reset(); this.open = true; this.$nextTick(() => this.syncSelect()); },
+        openEdit(d) { this.mode = 'edit'; this.f = { ...this.blank, ...d, kategori_ids: [...(d.kategori_ids || [])], penulis_ids: [...(d.penulis_ids || [])] }; this.reset(); this.open = true; this.$nextTick(() => this.syncSelect()); },
         pick(e) { const file = e.target.files[0]; if (file) { this.preview = URL.createObjectURL(file); this.fileName = file.name; } },
         match(el) {
             const s = (el.dataset.s || '');
@@ -76,8 +147,8 @@
             return rows.map(c => {
                 const r = { isbn: c[0] || '', judul: c[1] || '', penerbit: c[2] || '', tahun_terbit: c[3] || '', edisi: c[4] || '', bahasa: c[5] || '', jumlah_halaman: c[6] || '', kategori: c[7] || '', penulis: c[8] || '', deskripsi: c[9] || '' };
                 r.err = !r.judul ? 'Judul kosong'
-                      : !/^\d{4}$/.test(r.tahun_terbit) ? 'Tahun tidak valid'
-                      : !pen.includes(r.penerbit.toLowerCase().trim()) ? 'Penerbit tidak ditemukan'
+                      : (r.tahun_terbit && !/^\d{4}$/.test(r.tahun_terbit)) ? 'Tahun tidak valid'
+                      : (r.penerbit && !pen.includes(r.penerbit.toLowerCase().trim())) ? 'Penerbit tidak ditemukan'
                       : (r.penulis && r.penulis.split(/[|;]/).map(n => n.trim()).filter(Boolean).some(n => !pn.includes(n.toLowerCase()))) ? 'Penulis tidak ditemukan'
                       : '';
                 return r;
@@ -85,7 +156,7 @@
         },
         get bulkValid() { return this.bulkRows.filter(r => !r.err); }
      }"
-    @keydown.escape.window="open = false; bulkOpen = false"
+    @keydown.escape.window="if (!$event.defaultPrevented) { closeModal(); bulkOpen = false }"
     x-effect="document.body.classList.toggle('overflow-hidden', open || bulkOpen)">
 
     <!-- Action Header Card -->
@@ -245,7 +316,7 @@
                         </td>
 
                         <td class="py-3.5 px-5 text-slate-600 tabular-nums">{{ $buku->isbn ?: '-' }}</td>
-                        <td class="py-3.5 px-5 text-slate-600 tabular-nums">{{ $buku->tahun_terbit }}</td>
+                        <td class="py-3.5 px-5 text-slate-600 tabular-nums">{{ $buku->tahun_terbit ?: '-' }}</td>
 
                         <td class="py-3.5 px-5">
                             <span class="inline-flex items-center gap-2 tabular-nums">
@@ -269,7 +340,7 @@
                                                 'isbn' => (string) $buku->isbn,
                                                 'judul' => (string) $buku->judul,
                                                 'deskripsi' => (string) ($buku->deskripsi ?? ''),
-                                                'tahun_terbit' => (string) $buku->tahun_terbit,
+                                                'tahun_terbit' => (string) ($buku->tahun_terbit ?? ''),
                                                 'edisi' => (string) ($buku->edisi ?? ''),
                                                 'bahasa' => (string) ($buku->bahasa ?? ''),
                                                 'jumlah_halaman' => (string) ($buku->jumlah_halaman ?? ''),
@@ -293,7 +364,7 @@
                     <tr>
                         <td colspan="5" class="py-14 text-center">
                             <p class="font-semibold text-slate-900">Belum ada buku</p>
-                            <p class="mt-1 text-sm text-slate-500">Klik “Tambah buku” untuk mulai mengisi koleksi.</p>
+                            <p class="mt-1 text-sm text-slate-500">Klik “Tambah Buku Baru” untuk mulai mengisi koleksi.</p>
                         </td>
                     </tr>
                     @endforelse
@@ -316,7 +387,7 @@
         <div x-show="open"
             x-transition.opacity.duration.200ms
             class="absolute inset-0 bg-slate-900/50 backdrop-blur-sm"
-            @click="open = false"></div>
+            @click="closeModal()"></div>
 
         <!-- Kartu modal -->
         <div x-show="open"
@@ -340,7 +411,7 @@
                         <h2 id="panel-title" class="font-bold text-2xl text-slate-900 tracking-tight" x-text="mode === 'add' ? 'Tambah buku' : 'Ubah data buku'"></h2>
                         <p class="mt-1 text-sm text-slate-500" x-text="mode === 'add' ? 'Isi data buku yang akan masuk ke koleksi.' : 'Perbarui data, lalu simpan perubahan.'"></p>
                     </div>
-                    <button type="button" @click="open = false" aria-label="Tutup" class="-mr-2 w-9 h-9 grid place-items-center rounded-full text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition">
+                    <button type="button" @click="closeModal()" aria-label="Tutup" class="-mr-2 w-9 h-9 grid place-items-center rounded-full text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition">
                         <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
                         </svg>
@@ -389,7 +460,6 @@
                         <!-- Kolom kanan: Form -->
                         <div class="space-y-8 min-w-0">
 
-
                             <fieldset class="space-y-4">
                                 <legend class="text-sm font-bold text-slate-900 mb-1">Identitas buku</legend>
 
@@ -412,10 +482,10 @@
                                         @enderror
                                     </div>
                                     <div>
-                                        <label for="f-publisher" class="block text-sm font-medium text-slate-700 mb-1.5">Penerbit <span class="text-rose-600">*</span></label>
+                                        <label for="f-publisher" class="block text-sm font-medium text-slate-700 mb-1.5">Penerbit <span class="text-xs font-normal text-slate-400">(opsional)</span></label>
                                         <select id="f-publisher" name="publisher_id" x-model="f.publisher_id"
                                             class="w-full rounded-lg border {{ $errors->has('publisher_id') ? 'border-rose-400' : 'border-slate-300' }} bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:outline-none focus:border-[#0a2a63] focus:ring-4 focus:ring-blue-900/10 transition">
-                                            <option value="">Pilih penerbit</option>
+                                            <option value="">Tanpa penerbit</option>
                                             @foreach($penerbitList ?? [] as $pub)
                                             <option value="{{ $pub->id }}">{{ $pub->nama_penerbit }}</option>
                                             @endforeach
@@ -427,58 +497,46 @@
                                 </div>
                             </fieldset>
 
-                            <fieldset class="space-y-3">
-                                <legend class="text-sm font-bold text-slate-900 mb-1">Kategori <span class="text-rose-600">*</span></legend>
-                                <p class="text-xs text-slate-500 -mt-1">Pilih satu atau lebih kategori untuk buku ini.</p>
-
-                                @if(count($kategoriList ?? []))
-                                <div class="flex flex-wrap gap-2">
-                                    @foreach($kategoriList as $kt)
-                                    <label class="cursor-pointer">
-                                        <input type="checkbox" name="kategori_ids[]" value="{{ $kt->id }}" x-model="f.kategori_ids" class="sr-only peer">
-                                        <span class="inline-flex items-center rounded-full border border-slate-300 bg-white px-3.5 py-1.5 text-sm font-medium text-slate-600 transition hover:border-[#0a2a63] peer-checked:border-[#0a2a63] peer-checked:bg-[#0a2a63] peer-checked:text-white peer-focus-visible:ring-4 peer-focus-visible:ring-blue-900/10">
-                                            {{ $kt->nama_kategori ?? $kt->nama }}
-                                        </span>
-                                    </label>
-                                    @endforeach
+                            <div>
+                                <label for="f-kategori" class="block text-sm font-bold text-slate-900 mb-1.5">Kategori <span class="text-rose-600">*</span></label>
+                                <div class="relative buku-select {{ $errors->has('kategori_ids') ? 'is-invalid' : '' }}">
+                                    <select id="f-kategori" x-ref="kategori" name="kategori_ids[]" multiple class="w-full">
+                                        @foreach($kategoriList ?? [] as $kt)
+                                        <option value="{{ $kt->id }}">{{ $kt->nama_kategori ?? $kt->nama }}</option>
+                                        @endforeach
+                                    </select>
                                 </div>
-                                @else
-                                <p class="text-sm text-slate-400">Belum ada kategori. Tambahkan dulu di menu Kategori.</p>
+                                @if(!count($kategoriList ?? []))
+                                <p class="mt-1 text-xs text-slate-400">Belum ada kategori. Tambahkan dulu di menu Kategori.</p>
                                 @endif
                                 @error('kategori_ids')
-                                <p class="text-xs text-rose-600">{{ $message }}</p>
+                                <p class="mt-1 text-xs text-rose-600">{{ $message }}</p>
                                 @enderror
-                            </fieldset>
+                            </div>
 
-                            <fieldset class="space-y-3">
-                                <legend class="text-sm font-bold text-slate-900 mb-1">Penulis <span class="text-rose-600">*</span></legend>
-                                <p class="text-xs text-slate-500 -mt-1">Pilih satu atau lebih penulis untuk buku ini.</p>
-
-                                @if(count($penulisList ?? []))
-                                <div class="flex flex-wrap gap-2">
-                                    @foreach($penulisList as $pn)
-                                    <label class="cursor-pointer">
-                                        <input type="checkbox" name="penulis_ids[]" value="{{ $pn->id }}" x-model="f.penulis_ids" class="sr-only peer">
-                                        <span class="inline-flex items-center rounded-full border border-slate-300 bg-white px-3.5 py-1.5 text-sm font-medium text-slate-600 transition hover:border-[#0a2a63] peer-checked:border-[#0a2a63] peer-checked:bg-[#0a2a63] peer-checked:text-white peer-focus-visible:ring-4 peer-focus-visible:ring-blue-900/10">
-                                            {{ $pn->nama_penulis }}
-                                        </span>
-                                    </label>
-                                    @endforeach
+                            <div>
+                                <label for="f-penulis" class="block text-sm font-bold text-slate-900 mb-1.5">Penulis <span class="text-rose-600">*</span></label>
+                                <div class="relative buku-select {{ $errors->has('penulis_ids') ? 'is-invalid' : '' }}">
+                                    <select id="f-penulis" x-ref="penulis" name="penulis_ids[]" multiple class="w-full">
+                                        @foreach($penulisList ?? [] as $pn)
+                                        <option value="{{ $pn->id }}">{{ $pn->nama_penulis }}{{ $pn->kontak ? ' (' . $pn->kontak . ')' : '' }}</option>
+                                        @endforeach
+                                    </select>
                                 </div>
-                                @else
-                                <p class="text-sm text-slate-400">Belum ada penulis. Tambahkan dulu di menu Penulis.</p>
+                                @if(!count($penulisList ?? []))
+                                <p class="mt-1 text-xs text-slate-400">Belum ada penulis. Tambahkan dulu di menu Penulis.</p>
                                 @endif
                                 @error('penulis_ids')
-                                <p class="text-xs text-rose-600">{{ $message }}</p>
+                                <p class="mt-1 text-xs text-rose-600">{{ $message }}</p>
                                 @enderror
-                            </fieldset>
+                            </div>
 
                             <fieldset class="space-y-4">
                                 <legend class="text-sm font-bold text-slate-900 mb-1">Detail terbitan</legend>
 
                                 <div class="grid sm:grid-cols-2 gap-4">
                                     <div>
-                                        <label for="f-tahun" class="block text-sm font-medium text-slate-700 mb-1.5">Tahun terbit <span class="text-rose-600">*</span></label>
+                                        <label for="f-tahun" class="block text-sm font-medium text-slate-700 mb-1.5">Tahun terbit <span class="text-xs font-normal text-slate-400">(opsional)</span></label>
                                         <input id="f-tahun" type="number" name="tahun_terbit" x-model="f.tahun_terbit" placeholder="{{ date('Y') }}"
                                             class="w-full rounded-lg border {{ $errors->has('tahun_terbit') ? 'border-rose-400' : 'border-slate-300' }} px-3.5 py-2.5 text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:border-[#0a2a63] focus:ring-4 focus:ring-blue-900/10 transition">
                                         @error('tahun_terbit')
@@ -530,7 +588,7 @@
 
                 <!-- Footer -->
                 <div class="flex items-center justify-end gap-3 px-6 sm:px-8 py-4 border-t border-slate-200 bg-white shrink-0">
-                    <button type="button" @click="open = false" class="rounded-lg border border-slate-300 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 transition">Batal</button>
+                    <button type="button" @click="closeModal()" class="rounded-lg border border-slate-300 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 transition">Batal</button>
                     <button type="submit" class="rounded-lg bg-[#0a2a63] hover:bg-[#071d46] px-5 py-2.5 text-sm font-semibold text-white transition focus:outline-none focus:ring-4 focus:ring-blue-900/20"
                         x-text="mode === 'add' ? 'Simpan buku' : 'Simpan perubahan'"></button>
                 </div>
@@ -566,7 +624,7 @@
                         <p class="font-semibold text-slate-800 mb-1">Urutan kolom</p>
                         ISBN · Judul · Penerbit · Tahun · Edisi · Bahasa · Jml Halaman · Kategori (pisah dengan <b>|</b>) · Penulis (pisah dengan <b>|</b>) · Deskripsi
                         <br>Penerbit, kategori &amp; penulis ditulis dengan nama dan harus sudah terdaftar. Baris header otomatis diabaikan.
-                        <br>Kolom ISBN boleh dikosongkan (kolomnya tetap ada, isi kosong).
+                        <br>Kolom ISBN, Penerbit, dan Tahun boleh dikosongkan (kolomnya tetap ada, isi kosong).
                     </div>
 
                     <textarea x-model="bulkText" rows="6" placeholder="Tempel data di sini (Ctrl+V)…"
@@ -597,8 +655,8 @@
                                             <td class="py-2 px-3 text-slate-400" x-text="i + 1"></td>
                                             <td class="py-2 px-3" x-text="r.isbn || '-'"></td>
                                             <td class="py-2 px-3 font-medium text-slate-900" x-text="r.judul"></td>
-                                            <td class="py-2 px-3" x-text="r.penerbit"></td>
-                                            <td class="py-2 px-3" x-text="r.tahun_terbit"></td>
+                                            <td class="py-2 px-3" x-text="r.penerbit || '-'"></td>
+                                            <td class="py-2 px-3" x-text="r.tahun_terbit || '-'"></td>
                                             <td class="py-2 px-3" x-text="r.kategori"></td>
                                             <td class="py-2 px-3" x-text="r.penulis"></td>
                                             <td class="py-2 px-3">

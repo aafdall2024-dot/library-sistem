@@ -114,18 +114,18 @@
             .kt-flash.err { background: var(--danger-soft); color: var(--danger); }
 
             .kt-scroll { overflow-x: auto; }
-            .kt-table { width: 100%; border-collapse: collapse; min-width: 860px; }
+            .kt-table { width: 100%; border-collapse: collapse; min-width: 960px; }
             .kt-table th {
                 text-align: left;
                 font-size: .72rem;
                 letter-spacing: .06em;
                 text-transform: uppercase;
                 color: var(--muted);
-                padding: .9rem 1.75rem;
+                padding: .9rem 1.25rem;
                 background: #f8fafc;
             }
             .kt-table th.r { text-align: right; }
-            .kt-table td { padding: 1rem 1.75rem; border-top: 1px solid var(--line); vertical-align: middle; }
+            .kt-table td { padding: 1rem 1.25rem; border-top: 1px solid var(--line); vertical-align: middle; }
             .kt-table tbody tr { transition: background .12s; }
             .kt-table tbody tr:hover { background: #f8fafc; }
 
@@ -151,7 +151,18 @@
                 border-radius: 8px;
                 background: var(--brand-soft);
                 color: var(--brand);
+                white-space: nowrap;
             }
+
+            .kt-status {
+                display: inline-block;
+                font-size: .8rem;
+                font-weight: 600;
+                padding: .25rem .75rem;
+                border-radius: 999px;
+            }
+            .kt-status.active { background: var(--ok-soft); color: var(--ok); }
+            .kt-status.inactive { background: var(--danger-soft); color: var(--danger); }
 
             .kt-actions { display: flex; gap: .4rem; justify-content: flex-end; }
             .kt-act {
@@ -252,14 +263,16 @@
                             <th>No. Kartu</th>
                             <th>Telepon</th>
                             <th>Max Pinjam</th>
+                            <th>Status</th>
                             <th class="r">Aksi</th>
                         </tr>
                     </thead>
                     <tbody>
                         @foreach ($anggotaList as $a)
                         @php
-                            $nama  = $a->nama_user ?? '-';
-                            $nomor = method_exists($anggotaList, 'firstItem') ? $anggotaList->firstItem() + $loop->index : $loop->iteration;
+                            $nama   = $a->nama_user ?? '-';
+                            $status = $a->status_user ?? 'inactive';
+                            $nomor  = method_exists($anggotaList, 'firstItem') ? $anggotaList->firstItem() + $loop->index : $loop->iteration;
                         @endphp
                         <tr>
                             <td class="kt-no">{{ $nomor }}</td>
@@ -273,13 +286,15 @@
                             <td><span class="kt-card-no">{{ $a->nomor_kartu_anggota }}</span></td>
                             <td>{{ $a->nomor_telepon ?: '-' }}</td>
                             <td>{{ $a->maksimal_peminjaman }} Buku</td>
+                            <td><span class="kt-status {{ $status }}">{{ ucfirst($status) }}</span></td>
                             <td>
                                 <div class="kt-actions">
                                     <button type="button" class="kt-act edit" data-open="edit"
                                         data-id="{{ $a->id }}" data-nama="{{ $nama === '-' ? '' : $nama }}"
                                         data-email="{{ $a->email_user ?? '' }}"
                                         data-nomor="{{ $a->nomor_kartu_anggota }}" data-telepon="{{ $a->nomor_telepon ?? '' }}"
-                                        data-alamat="{{ $a->alamat ?? '' }}" data-max="{{ $a->maksimal_peminjaman }}">Edit</button>
+                                        data-alamat="{{ $a->alamat ?? '' }}" data-max="{{ $a->maksimal_peminjaman }}"
+                                        data-status="{{ $status }}">Edit</button>
                                     <button type="button" class="kt-act del" data-delete
                                         data-id="{{ $a->id }}" data-nama="{{ $nama }}">Hapus</button>
                                 </div>
@@ -340,6 +355,13 @@
                     placeholder="Minimal 6 karakter">
                 @error('password') <p class="kt-error">{{ $message }}</p> @enderror
 
+                <label class="kt-label" for="fStatus">Status <span style="color:#dc2626">*</span></label>
+                <select name="status" id="fStatus" class="kt-input @error('status') is-invalid @enderror">
+                    <option value="active" @selected(old('status', 'active') === 'active')>Active</option>
+                    <option value="inactive" @selected(old('status') === 'inactive')>Inactive</option>
+                </select>
+                @error('status') <p class="kt-error">{{ $message }}</p> @enderror
+
                 {{-- ===== Biodata (tabel anggota) ===== --}}
                 <p class="kt-section">Biodata Anggota</p>
 
@@ -398,6 +420,7 @@
             user: document.getElementById('fUser'),
             email: document.getElementById('fEmail'),
             password: document.getElementById('fPassword'),
+            status: document.getElementById('fStatus'),
             telepon: document.getElementById('fTelepon'),
             alamat: document.getElementById('fAlamat'),
             max: document.getElementById('fMax'),
@@ -425,6 +448,7 @@
             f.user.value = d.nama || '';
             f.email.value = d.email || '';
             f.password.value = '';
+            f.status.value = d.status || 'active';
             f.telepon.value = d.telepon || '';
             f.alamat.value = d.alamat || '';
             f.max.value = d.max || '3';
