@@ -12,11 +12,13 @@ use App\Http\Controllers\RakBukuController;
 use App\Http\Controllers\EksemplarBukuController;
 use App\Http\Controllers\BerkasDigitalController;
 use App\Http\Controllers\AnggotaController;
+use App\Http\Controllers\AnggotaProfileController;
 use App\Http\Controllers\PetugasController;
 use App\Http\Controllers\RiwayatAktivitasController;
 use App\Http\Controllers\PeminjamanController;
 use App\Http\Controllers\PengembalianController;
 use App\Http\Controllers\Admin\ProfileController;
+
 
 
 // 1. Route Publik (Bisa diakses siapa saja)
@@ -224,6 +226,14 @@ Route::middleware(['auth', 'role:1,2'])->prefix('dashboard/admin')->group(functi
     Route::put('/profil', [ProfileController::class, 'update'])->name('admin.profile.update');
     Route::put('/profil/password', [ProfileController::class, 'updatePassword'])->name('admin.profile.password');
 });
+
+// Profil anggota
+Route::middleware(['auth', 'role:3'])->prefix('anggota/profil')->group(function () {
+    Route::get('/', [AnggotaProfileController::class, 'show'])->name('anggota.profile');
+    Route::put('/', [AnggotaProfileController::class, 'update'])->name('anggota.profile.update');
+    Route::put('/password', [AnggotaProfileController::class, 'password'])->name('anggota.profile.password');
+});
+
 
 // 4. Halaman yang dipakai ADMIN dan PETUGAS
 Route::middleware(['auth', 'role:1,2'])->group(function () {

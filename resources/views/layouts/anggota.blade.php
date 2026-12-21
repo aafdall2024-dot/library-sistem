@@ -238,15 +238,34 @@
 
     <!-- Content Area -->
     <div class="flex-1 flex flex-col overflow-y-auto">
-        <header class="h-16 bg-white border-b border-slate-200 px-8 flex items-center justify-between sticky top-0 z-20">
-            <div class="flex items-center gap-3 ml-auto">
-                <span class="text-sm font-medium text-slate-600">Halo, <strong>{{ Auth::user()->name ?? 'Anggota' }}</strong></span>
-                <div class="w-9 h-9 rounded-full bg-indigo-100 text-indigo-700 flex items-center justify-center font-bold text-sm">
-                    {{ substr(Auth::user()->name ?? 'A', 0, 1) }}
-                </div>
-            </div>
-        </header>
+      <header class="h-16 shrink-0 bg-white border-b border-slate-200 px-8 flex items-center justify-between sticky top-0 z-20">
+    <nav class="text-sm text-slate-500" aria-label="Breadcrumb">
+        Anggota <span class="mx-2">&rsaquo;</span>
+        <span class="font-medium text-slate-800">{!! \Illuminate\Support\Str::before(View::yieldContent('title', 'Dashboard Anggota'), ' —') !!}</span>
+    </nav>
 
+    <div class="relative" x-data="{ open: false }" @click.outside="open = false">
+        <button type="button" @click="open = !open" class="flex items-center gap-2 rounded-lg px-2 py-1 hover:bg-slate-100">
+            <svg class="w-7 h-7 text-slate-700" fill="none" stroke="currentColor" stroke-width="1.6" viewBox="0 0 24 24">
+                <circle cx="12" cy="12" r="10"/>
+                <circle cx="12" cy="9.5" r="3"/>
+                <path stroke-linecap="round" d="M6.5 18.5c1-2.5 3-3.5 5.5-3.5s4.5 1 5.5 3.5"/>
+            </svg>
+            <span class="text-sm font-medium text-slate-800">{{ Auth::user()->name ?? 'Anggota' }}</span>
+            <svg class="h-4 w-4 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
+            </svg>
+        </button>
+
+        <div x-show="open" style="display: none;" class="absolute right-0 mt-2 w-48 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-lg text-sm">
+            <a href="{{ route('anggota.profile') }}" class="block px-4 py-2.5 text-slate-700 hover:bg-slate-100">Profil</a>
+            <form action="{{ route('logout') }}" method="POST" class="border-t border-slate-100">
+                @csrf
+                <button type="submit" class="w-full px-4 py-2.5 text-left text-rose-600 hover:bg-rose-50">Keluar</button>
+            </form>
+        </div>
+    </div>
+</header>
         <main class="p-8 space-y-6 max-w-7xl w-full mx-auto">
             @if (session('error'))
             <div role="alert" class="mb-6 flex items-start gap-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
