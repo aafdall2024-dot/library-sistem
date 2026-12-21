@@ -47,7 +47,13 @@ class BukuController extends Controller
     private function rules($id = null): array
     {
         return [
-            'isbn'             => ['nullable', 'string', 'max:50', 'unique:buku,isbn' . ($id ? ',' . $id : '')],
+            'isbn' => [
+                'nullable',
+                'string',
+                'max:20',
+                'regex:/^(?=(?:-*\d){1,15}-*$)\d+(-\d+)*$/',
+                'unique:buku,isbn' . ($id ? ',' . $id : ''),
+            ],
             'judul'            => ['required', 'string', 'max:255'],
             'publisher_id'     => ['nullable', 'integer', 'exists:penerbit,id'],
             'kategori_ids'     => ['required', 'array', 'min:1'],
@@ -67,6 +73,7 @@ class BukuController extends Controller
     {
         return [
             'required'       => ':attribute wajib diisi.',
+            'isbn.regex' => 'Format ISBN tidak sesuai. Contoh: 978-602-03-3295-6.',
             'string'         => ':attribute harus berupa teks.',
             'integer'        => ':attribute harus berupa angka.',
             'digits'         => ':attribute harus terdiri dari :digits digit.',
@@ -292,7 +299,9 @@ class BukuController extends Controller
 
         $rakList = DB::table('rak')->select('id', 'nama_rak', 'kode_rak')->get();
 
-        return view('buku.show', compact('buku', 'eksemplarList', 'rakList'));
+        [$awalanKode, $nomorMulai] = EksemplarBukuController::awalanKode($buku);
+
+        return view('buku.show', compact('buku', 'eksemplarList', 'rakList', 'awalanKode', 'nomorMulai'));
     }
 
     public function bulkStore(Request $request)
@@ -347,6 +356,10 @@ class BukuController extends Controller
 
                 if ($judul === '') {
                     $dilewati[] = "Baris $no: judul kosong";
+                    continue;
+                }
+                if ($isbn !== '' && (strlen($isbn) > 20 || !preg_match('/^(?=(?:-*\d){1,15}-*$)\d+(-\d+)*$/', $isbn))) {
+                    $dilewati[] = "Baris $no: ISBN tidak valid";
                     continue;
                 }
                 // Tahun boleh kosong, tapi kalau diisi harus 4 digit

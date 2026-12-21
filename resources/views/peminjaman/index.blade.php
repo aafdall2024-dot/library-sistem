@@ -12,13 +12,13 @@
         anggota: @js($anggotaList),
         anggotaId: @js((string) old('anggota_id', '')),
         items: @js($eksemplarTersedia),
-        selected: @js(array_map('strval', (array) old('eksemplar_id', []))),
+        selected: @js(array_values(array_map('strval', (array) old('eksemplar_id', [])))),
         get max() {
             const a = this.anggota.find(x => String(x.id) === this.anggotaId);
             return a ? a.sisa : 0;
         },
         get info() {
-            if (!this.anggotaId) return 'Pilih anggota dulu';
+            if (!this.anggotaId) return this.selected.length + ' dipilih, pilih anggota';
             if (this.max === 0) return 'Kuota pinjam anggota ini sudah penuh';
             return this.selected.length + ' dari ' + this.max + ' dipilih';
         },
@@ -26,8 +26,16 @@
             const k = this.cari.toLowerCase();
             return this.items.filter(i => !k || (i.judul + ' ' + i.kode_barcode).toLowerCase().includes(k));
         },
-        full() { return this.selected.length >= this.max; }
+        get dipilih() {
+            return this.items.filter(i => this.selected.includes(String(i.id)));
+        },
+        get bisaSimpan() {
+            return this.anggotaId !== '' && this.selected.length > 0 && this.selected.length <= this.max;
+        },
+        full() { return this.anggotaId !== '' && this.selected.length >= this.max; },
+        hapus(id) { this.selected = this.selected.filter(x => x !== String(id)); }
     }"
+    x-init="$watch('anggotaId', () => { if (anggotaId) selected = selected.slice(0, max) })"
     @keydown.escape.window="open = false"
     x-effect="document.body.classList.toggle('overflow-hidden', open)">
 
@@ -94,7 +102,7 @@
                 @forelse($peminjamanList as $p)
                     @php
                         $terlambat = $p->status === 'Aktif' && \Carbon\Carbon::parse($p->tanggal_jatuh_tempo)->lt(today());
-                        $sisaHari  = $terlambat ? \Carbon\Carbon::parse($p->tanggal_jatuh_tempo)->diffInDays(today()) : 0;
+                        $hariTelat = $terlambat ? (int) \Carbon\Carbon::parse($p->tanggal_jatuh_tempo)->diffInDays(today()) : 0;
                     @endphp
                     <tr class="hover:bg-slate-50/70 transition-colors align-top">
                         <td class="py-3.5 px-5 font-mono text-xs font-semibold text-indigo-700">{{ $p->kode_transaksi }}</td>
@@ -103,6 +111,7 @@
                             <p class="text-xs text-slate-500 mt-0.5">{{ $p->nomor_kartu_anggota }}</p>
                         </td>
                         <td class="py-3.5 px-5">
+                            <p class="text-xs font-semibold text-slate-500 mb-1">{{ count($detail[$p->id] ?? []) }} buku</p>
                             <ul class="space-y-1">
                                 @foreach($detail[$p->id] ?? [] as $d)
                                 <li class="flex items-center gap-2">
@@ -121,7 +130,7 @@
                             @if($p->status === 'Selesai')
                                 <span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700">Selesai</span>
                             @elseif($terlambat)
-                                <span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-rose-50 text-rose-700">Terlambat {{ $sisaHari }} hari</span>
+                                <span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-rose-50 text-rose-700">Terlambat {{ $hariTelat }} hari</span>
                             @else
                                 <span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-indigo-50 text-indigo-700">Aktif</span>
                             @endif
@@ -174,10 +183,15 @@
             <form method="POST" action="{{ route('peminjaman.store') }}" class="flex flex-col min-h-0 max-h-[92vh]">
                 @csrf
 
+                {{-- Semua buku terpilih dikirim dari sini, termasuk yang tersembunyi oleh pencarian --}}
+                <template x-for="id in selected" :key="id">
+                    <input type="hidden" name="eksemplar_id[]" :value="id">
+                </template>
+
                 <div class="flex items-start justify-between gap-4 px-6 sm:px-8 py-5 border-b border-slate-200 shrink-0">
                     <div>
                         <h2 id="pjm-title" class="font-bold text-2xl text-slate-900 tracking-tight">Catat peminjaman</h2>
-                        <p class="mt-1 text-sm text-slate-500">Kode transaksi dan tanggal jatuh tempo dibuat otomatis.</p>
+                        <p class="mt-1 text-sm text-slate-500">Satu transaksi bisa berisi beberapa buku.</p>
                     </div>
                     <button type="button" @click="open = false" aria-label="Tutup" class="-mr-2 w-9 h-9 grid place-items-center rounded-full text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition">
                         <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" /></svg>
@@ -188,7 +202,7 @@
                     <div class="grid sm:grid-cols-[1fr_9rem] gap-4">
                         <div>
                             <label for="p-anggota" class="block text-sm font-medium text-slate-700 mb-1.5">Anggota</label>
-                            <select id="p-anggota" name="anggota_id" required x-model="anggotaId" @change="selected = selected.slice(0, max)"
+                            <select id="p-anggota" name="anggota_id" required x-model="anggotaId"
                                 class="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:outline-none focus:border-[#0a2a63] focus:ring-4 focus:ring-blue-900/10 transition">
                                 <option value="">Pilih anggota</option>
                                 @foreach($anggotaList as $a)
@@ -209,14 +223,23 @@
                             <span class="text-xs font-medium text-slate-500" x-text="info"></span>
                         </legend>
 
-                        <input type="search" x-model="cari" placeholder="Cari judul atau barcode" aria-label="Cari eksemplar"
+                        <div x-show="selected.length > 0" class="flex flex-wrap gap-2 mb-3">
+                            <template x-for="b in dipilih" :key="b.id">
+                                <button type="button" @click="hapus(b.id)" title="Hapus dari pilihan"
+                                    class="rounded-full bg-indigo-50 text-indigo-700 px-3 py-1 text-xs font-semibold hover:bg-indigo-100">
+                                    <span x-text="b.judul + ' (' + b.kode_barcode + ')'"></span> &times;
+                                </button>
+                            </template>
+                        </div>
+
+                        <input type="search" x-model="cari" @keydown.enter.prevent placeholder="Cari judul atau barcode" aria-label="Cari eksemplar"
                             class="w-full mb-3 rounded-lg border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:border-[#0a2a63] focus:ring-4 focus:ring-blue-900/10 transition">
 
                         <div class="max-h-64 overflow-y-auto rounded-lg border border-slate-200 divide-y divide-slate-100">
                             <template x-for="i in filtered" :key="i.id">
                                 <label class="flex items-center gap-3 px-4 py-3 cursor-pointer hover:bg-slate-50"
                                     :class="(!selected.includes(String(i.id)) && full()) ? 'opacity-50 cursor-not-allowed' : ''">
-                                    <input type="checkbox" name="eksemplar_id[]" :value="String(i.id)" x-model="selected"
+                                    <input type="checkbox" :value="String(i.id)" x-model="selected"
                                         :disabled="!selected.includes(String(i.id)) && full()"
                                         class="w-4 h-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500">
                                     <span class="flex-1 min-w-0 truncate text-sm font-medium text-slate-900" x-text="i.judul"></span>
@@ -232,7 +255,7 @@
 
                 <div class="flex items-center justify-end gap-3 px-6 sm:px-8 py-4 border-t border-slate-200 bg-white shrink-0">
                     <button type="button" @click="open = false" class="rounded-lg border border-slate-300 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 transition">Batal</button>
-                    <button type="submit" :disabled="selected.length === 0"
+                    <button type="submit" :disabled="!bisaSimpan"
                         class="rounded-lg bg-[#0a2a63] hover:bg-[#071d46] disabled:opacity-50 disabled:cursor-not-allowed px-5 py-2.5 text-sm font-semibold text-white transition focus:outline-none focus:ring-4 focus:ring-blue-900/20">
                         Simpan peminjaman
                     </button>

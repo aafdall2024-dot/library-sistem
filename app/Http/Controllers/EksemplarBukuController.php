@@ -97,56 +97,55 @@ class EksemplarBukuController extends Controller
     }
 
     /**
-     * Buat kode eksemplar berurutan: HURUF-ANGKA-01, HURUF-ANGKA-02, dst.
-     * ANGKA = ISBN buku, atau angka acak 1-9 kalau buku tidak punya ISBN.
-     * HURUF = 3 huruf pertama judul.
+     * Awalan kode (HURUF-ANGKA-) dan nomor urut berikutnya.
+     * Dipakai untuk pratinjau dan saat menyimpan.
      */
-    private function buatKode(object $buku, int $jumlah): array
+    public static function awalanKode(object $buku): array
     {
-        $isbn = trim((string) $buku->isbn);
-        $angka = $isbn !== '' ? mb_substr($isbn, 0, 40) : $this->awalanAcak($buku->id);
-        $huruf = strtoupper(substr(preg_replace('/[^A-Za-z0-9]/', '', Str::ascii($buku->judul)), 0, 3)) ?: 'BKU';
+        // Huruf awal dari 3 kata pertama. Kalau kurang dari 3 kata, ambil 3 huruf judul.
+        preg_match_all('/[A-Za-z0-9]+/', Str::ascii($buku->judul), $m);
+        $kata = $m[0];
+        $huruf = count($kata) >= 3
+            ? $kata[0][0] . $kata[1][0] . $kata[2][0]
+            : substr(implode('', $kata), 0, 3);
+        $huruf = strtoupper($huruf) ?: 'BKU';
 
-        // Kode format lama ikut dihitung supaya nomor tetap berlanjut
-        $pola = '/^(?:[A-Z0-9]{1,3}-)?' . preg_quote($angka, '/') . '-(?:[A-Z0-9]{1,3}-)?(\d+)$/';
+        // 3 angka pertama ISBN
+        $angka = substr(preg_replace('/\D/', '', (string) $buku->isbn), 0, 3);
 
-        $terakhir = DB::table('eksemplar_buku')
-            ->where('kode_barcode', 'like', '%' . addcslashes($angka, '%_\\') . '-%')
-            ->pluck('kode_barcode')
-            ->map(fn($kode) => preg_match($pola, $kode, $m) ? (int) $m[1] : 0)
-            ->max() ?? 0;
+        if ($angka !== '') {
+            $angka = str_pad($angka, 3, '0', STR_PAD_LEFT);
+        } else {
+            // Tanpa ISBN: pakai angka eksemplar lama, kalau belum ada diacak
+            $lama = DB::table('eksemplar_buku')->where('buku_id', $buku->id)->pluck('kode_barcode')
+                ->map(fn($k) => preg_match('/^[A-Z0-9]{1,3}-([1-9]{3})-\d+$/', $k, $c) ? $c[1] : null)
+                ->filter()->first();
 
-        return array_map(
-            fn($no) => $huruf . '-' . $angka . '-' . str_pad($no, 2, '0', STR_PAD_LEFT),
-            range($terakhir + 1, $terakhir + $jumlah)
-        );
-    }
-
-    /**
-     * Awalan 6 angka (1-9) untuk buku tanpa ISBN.
-     * Buku yang sama memakai awalan yang sama.
-     */
-    private function awalanAcak($bukuId): string
-    {
-        $lama = DB::table('eksemplar_buku')->where('buku_id', $bukuId)->pluck('kode_barcode');
-
-        foreach ($lama as $kode) {
-            if (preg_match('/^(?:[A-Z0-9]{1,3}-)?([1-9]{6})-(?:[A-Z0-9]{1,3}-)?\d+$/', $kode, $m)) {
-                return $m[1];
-            }
+            // Disimpan di session supaya sama antara pratinjau dan saat disimpan
+            $angka = $lama ?? session()->get("angka_kode_{$buku->id}")
+                ?? random_int(1, 9) . random_int(1, 9) . random_int(1, 9);
+            session()->put("angka_kode_{$buku->id}", $angka);
         }
 
-        do {
-            $awalan = '';
-            for ($i = 0; $i < 6; $i++) {
-                $awalan .= random_int(1, 9);
-            }
-        } while (
-            DB::table('eksemplar_buku')->where('kode_barcode', 'like', '%' . $awalan . '-%')->exists()
-            || DB::table('buku')->where('isbn', $awalan)->exists()
-        );
+        $awalan = "$huruf-$angka-";
 
-        return $awalan;
+        $terakhir = DB::table('eksemplar_buku')
+            ->where('kode_barcode', 'like', $awalan . '%')
+            ->pluck('kode_barcode')
+            ->map(fn($k) => preg_match('/^' . preg_quote($awalan, '/') . '(\d+)$/', $k, $c) ? (int) $c[1] : 0)
+            ->max() ?? 0;
+
+        return [$awalan, $terakhir + 1];
+    }
+
+    private function buatKode(object $buku, int $jumlah): array
+    {
+        [$awalan, $mulai] = self::awalanKode($buku);
+
+        return array_map(
+            fn($no) => $awalan . str_pad($no, 2, '0', STR_PAD_LEFT),
+            range($mulai, $mulai + $jumlah - 1)
+        );
     }
 
     private function rules($id = null): array

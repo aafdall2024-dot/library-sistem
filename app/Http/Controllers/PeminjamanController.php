@@ -334,7 +334,7 @@ class PeminjamanController extends Controller
             $pesan .= ' Denda: Rp ' . number_format($denda, 0, ',', '.') . '.';
         }
 
-        return redirect()->route('pengembalian.index')->with('success', 'Pengembalian berhasil diproses.');
+       return redirect()->route('pengembalian.index')->with('success', $pesan);
     }
 
     // Tandai denda sebuah transaksi sebagai lunas ($id = id peminjaman)

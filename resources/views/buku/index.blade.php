@@ -147,6 +147,7 @@
             return rows.map(c => {
                 const r = { isbn: c[0] || '', judul: c[1] || '', penerbit: c[2] || '', tahun_terbit: c[3] || '', edisi: c[4] || '', bahasa: c[5] || '', jumlah_halaman: c[6] || '', kategori: c[7] || '', penulis: c[8] || '', deskripsi: c[9] || '' };
                 r.err = !r.judul ? 'Judul kosong'
+                : (r.isbn && !/^(?=(?:-*\d){1,15}-*$)\d+(-\d+)*$/.test(r.isbn)) ? 'ISBN tidak valid'
                       : (r.tahun_terbit && !/^\d{4}$/.test(r.tahun_terbit)) ? 'Tahun tidak valid'
                       : (r.penerbit && !pen.includes(r.penerbit.toLowerCase().trim())) ? 'Penerbit tidak ditemukan'
                       : (r.penulis && r.penulis.split(/[|;]/).map(n => n.trim()).filter(Boolean).some(n => !pn.includes(n.toLowerCase()))) ? 'Penulis tidak ditemukan'
@@ -329,7 +330,9 @@
                             <div class="flex items-center justify-end gap-4">
                                 <a href="{{ route('buku.show', $buku->id) }}"
                                     class="inline-flex items-center gap-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 px-3 py-1.5 text-sm font-semibold text-indigo-700 transition">
-                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 10h16M4 14h16M4 18h16"/></svg>
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 10h16M4 14h16M4 18h16" />
+                                    </svg>
                                     Eksemplar
                                     <span class="rounded-full bg-white px-1.5 text-xs font-bold tabular-nums">{{ $total }}</span>
                                 </a>
@@ -475,7 +478,9 @@
                                 <div class="grid sm:grid-cols-2 gap-4">
                                     <div>
                                         <label for="f-isbn" class="block text-sm font-medium text-slate-700 mb-1.5">Nomor ISBN <span class="text-xs font-normal text-slate-400">(opsional)</span></label>
-                                        <input id="f-isbn" type="text" name="isbn" x-model="f.isbn" placeholder="978-…"
+                                        <input id="f-isbn" type="text" name="isbn" x-model="f.isbn" placeholder="978-602-03-3295-6"
+                                            inputmode="numeric" maxlength="20"
+                                            x-on:input="f.isbn = $el.value.replace(/[^0-9-]/g, '').replace(/^((?:-*\d){15})[-\d]*$/, '$1')"
                                             class="w-full rounded-lg border {{ $errors->has('isbn') ? 'border-rose-400' : 'border-slate-300' }} px-3.5 py-2.5 text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:border-[#0a2a63] focus:ring-4 focus:ring-blue-900/10 transition">
                                         @error('isbn')
                                         <p class="mt-1 text-xs text-rose-600">{{ $message }}</p>

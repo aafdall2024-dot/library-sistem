@@ -3,19 +3,23 @@
 @section('title', $buku->judul . ' — Library Sistem')
 
 @section('content')
-<style>[x-cloak] { display: none !important; }</style>
+<style>
+    [x-cloak] {
+        display: none !important;
+    }
+</style>
 
 @php
-    // Validasi gagal: modal dibuka lagi dengan mode & isian terakhir
-    $gagal = $errors->any() && old('_mode');
-    $formAwal = [
-        'id'           => (string) old('_id', ''),
-        'rak_id'       => (string) old('rak_id', ''),
-        'kode_barcode' => (string) old('kode_barcode', ''),
-        'jumlah'       => (string) old('jumlah', '1'),
-        'kondisi'      => (string) old('kondisi', 'baik'),
-        'status'       => (string) old('status', 'tersedia'),
-    ];
+// Validasi gagal: modal dibuka lagi dengan mode & isian terakhir
+$gagal = $errors->any() && old('_mode');
+$formAwal = [
+'id' => (string) old('_id', ''),
+'rak_id' => (string) old('rak_id', ''),
+'kode_barcode' => (string) old('kode_barcode', ''),
+'jumlah' => (string) old('jumlah', '1'),
+'kondisi' => (string) old('kondisi', 'baik'),
+'status' => (string) old('status', 'tersedia'),
+];
 @endphp
 
 <div class="max-w-7xl w-full mx-auto pb-12 space-y-6"
@@ -25,36 +29,24 @@
         mode: @js(old('_mode', 'add')),
         base: @js(url('/admin/eksemplar')),
         f: @js($formAwal),
-        isbn: @js(trim((string) $buku->isbn)),
-        huruf: @js(strtoupper(substr(preg_replace('/[^A-Za-z0-9]/', '', \Illuminate\Support\Str::ascii($buku->judul)), 0, 3)) ?: 'BKU'),
-        kodeAda: @js($eksemplarList->pluck('kode_barcode')->values()),
+       awalan: @js($awalanKode),
+mulai: @js($nomorMulai),
         openAdd() { this.mode = 'add'; this.showErr = false; this.f = { id: '', rak_id: '', kode_barcode: '', jumlah: '1', kondisi: 'baik', status: 'tersedia' }; this.open = true; },
         openEdit(d) { this.mode = 'edit'; this.showErr = false; this.f = { ...d }; this.open = true; },
         get action() { return this.mode === 'add' ? this.base : this.base + '/' + this.f.id; },
         // Perkiraan kode yang akan dibuat (kode pasti ditentukan saat disimpan)
-        get contohKode() {
-            let awalan = this.isbn;
-            if (!awalan) {
-                const cocok = this.kodeAda.map(k => String(k).match(/^(?:[A-Z0-9]{1,3}-)?([1-9]{6})-(?:[A-Z0-9]{1,3}-)?\d+$/)).find(Boolean);
-                if (!cocok) return this.huruf + '-(angka acak 1-9)-01, -02, dan seterusnya';
-                awalan = cocok[1];
-            }
-            const nomor = this.kodeAda.map(k => String(k))
-                .map(k => k.startsWith(awalan + '-') ? k : k.replace(/^[A-Z0-9]{1,3}-/, ''))
-                .filter(k => k.startsWith(awalan + '-'))
-                .map(k => k.slice(awalan.length + 1).replace(/^[A-Z0-9]{1,3}-/, ''))
-                .filter(s => /^\d+$/.test(s))
-                .map(Number);
-            const mulai = Math.max(0, ...nomor) + 1;
-            const jumlah = Math.min(100, Math.max(1, parseInt(this.f.jumlah) || 1));
-            const kode = n => this.huruf + '-' + awalan + '-' + String(n).padStart(2, '0');
-            return jumlah === 1 ? kode(mulai) : kode(mulai) + ' sampai ' + kode(mulai + jumlah - 1);
-        }
+       get contohKode() {
+    const jumlah = Math.min(100, Math.max(1, parseInt(this.f.jumlah) || 1));
+    const kode = n => this.awalan + String(n).padStart(2, '0');
+    return jumlah === 1 ? kode(this.mulai) : kode(this.mulai) + ' sampai ' + kode(this.mulai + jumlah - 1);
+}
     }"
     @keydown.escape.window="open = false">
 
     <a href="{{ url('/admin/buku') }}" class="inline-flex items-center gap-2 text-sm font-semibold text-slate-600 hover:text-[#0a2a63]">
-        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/></svg>
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7" />
+        </svg>
         Kembali ke Data Buku
     </a>
 
@@ -110,7 +102,9 @@
                 <p class="text-sm text-slate-500">{{ $eksemplarList->count() }} eksemplar terdaftar untuk buku ini.</p>
             </div>
             <button type="button" @click="openAdd()" class="inline-flex items-center gap-2 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold px-4 py-2.5 rounded-xl text-sm transition">
-                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
+                </svg>
                 Tambah eksemplar
             </button>
         </div>
@@ -128,11 +122,11 @@
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-100">
-                {{-- Diurutkan berdasarkan nomor urut di akhir kode --}}
-                @forelse($eksemplarList->sortBy(fn($x) => (int) \Illuminate\Support\Str::afterLast($x->kode_barcode, '-'))->values() as $e)
+                    {{-- Diurutkan berdasarkan nomor urut di akhir kode --}}
+                    @forelse($eksemplarList->sortBy(fn($x) => (int) \Illuminate\Support\Str::afterLast($x->kode_barcode, '-'))->values() as $e)
                     @php
-                        $kondisiCls = $e->kondisi == 'baik' ? 'bg-emerald-50 text-emerald-700' : ($e->kondisi == 'rusak' ? 'bg-amber-50 text-amber-700' : 'bg-rose-50 text-rose-700');
-                        $statusCls  = $e->status == 'tersedia' ? 'bg-indigo-50 text-indigo-700' : ($e->status == 'dipinjam' ? 'bg-blue-50 text-blue-700' : 'bg-purple-50 text-purple-700');
+                    $kondisiCls = $e->kondisi == 'baik' ? 'bg-emerald-50 text-emerald-700' : ($e->kondisi == 'rusak' ? 'bg-amber-50 text-amber-700' : 'bg-rose-50 text-rose-700');
+                    $statusCls = $e->status == 'tersedia' ? 'bg-indigo-50 text-indigo-700' : ($e->status == 'dipinjam' ? 'bg-blue-50 text-blue-700' : 'bg-purple-50 text-purple-700');
                     @endphp
                     <tr class="hover:bg-slate-50/70">
                         <td class="py-3.5 px-6 text-slate-500 tabular-nums">{{ $loop->iteration }}</td>
@@ -154,14 +148,14 @@
                             </div>
                         </td>
                     </tr>
-                @empty
+                    @empty
                     <tr>
                         <td colspan="6" class="py-12 text-center">
                             <p class="font-semibold text-slate-900">Belum ada eksemplar</p>
                             <p class="mt-1 text-sm text-slate-500">Klik “Tambah eksemplar” untuk mendaftarkan fisik buku ini.</p>
                         </td>
                     </tr>
-                @endforelse
+                    @endforelse
                 </tbody>
             </table>
         </div>
