@@ -223,15 +223,12 @@
             [hidden] { display: none !important; }
         </style>
 
-        <div class="kt-head">
-            <h1>Manajemen Data Anggota</h1>
-            <p>Kelola akun dan biodata anggota perpustakaan yang terdaftar.</p>
-        </div>
+       
 
         <div class="kt-card kt-top">
             <div>
-                <h2>Daftar Anggota</h2>
-                <p>Menambah anggota otomatis membuat akun (users) dan biodata (anggota). Nomor kartu dibuat otomatis.</p>
+                <h2>Manajemen Data Anggota</h2>
+                <p>Kelola akun dan biodata anggota perpustakaan yang terdaftar.</p>
             </div>
             <button type="button" class="kt-btn kt-btn-primary" data-open="create">
                 <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>

@@ -11,6 +11,7 @@ use Illuminate\Support\Facades\Hash;
 class AuthController extends Controller
 {
     private const ROLE_ADMIN = 1;
+    private const ROLE_PETUGAS = 2;
     private const ROLE_ANGGOTA = 3;
 
     public function showLoginForm()
@@ -42,11 +43,13 @@ class AuthController extends Controller
         Auth::login($user, $request->boolean('remember'));
         $request->session()->regenerate();
 
-        if ($user->role_id == self::ROLE_ADMIN) {
-            return redirect()->intended('/dashboard/admin');
-        }
+        $beranda = match ((int) $user->role_id) {
+            self::ROLE_ADMIN   => '/dashboard/admin',
+            self::ROLE_PETUGAS => '/dashboard/petugas',
+            default            => '/dashboard/anggota',
+        };
 
-        return redirect()->intended('/dashboard/anggota');
+        return redirect()->intended($beranda);
     }
 
     public function showRegistrationForm()

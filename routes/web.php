@@ -4,6 +4,7 @@ use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\PetugasDashboardController;
 use App\Http\Controllers\BukuController;
 use App\Http\Controllers\KategoriController;
 use App\Http\Controllers\PenerbitController;
@@ -210,78 +211,86 @@ Route::middleware(['auth'])->group(function () {
     })->name('anggota.peminjaman');
 });
 
-// 2. Rute Khusus Admin
-Route::middleware(['auth', \App\Http\Middleware\AdminMiddleware::class])->group(function () {
-    Route::get('/dashboard/admin', [DashboardController::class, 'index'])->name('dashboard.admin');
+// 2. Dasbor (masing-masing role punya dasbornya sendiri)
+Route::middleware(['auth', 'role:1'])->get('/dashboard/admin', [DashboardController::class, 'index'])
+    ->name('dashboard.admin');
 
-    // Kelola data petugas → /admin/petugas (route name: petugas.index, petugas.store, dst.)
+Route::middleware(['auth', 'role:2'])->get('/dashboard/petugas', [PetugasDashboardController::class, 'index'])
+    ->name('dashboard.petugas');
+
+// 3. Profil (dipakai admin dan petugas lewat layout yang sama)
+Route::middleware(['auth', 'role:1,2'])->prefix('dashboard/admin')->group(function () {
+    Route::get('/profil', [ProfileController::class, 'show'])->name('admin.profile');
+    Route::put('/profil', [ProfileController::class, 'update'])->name('admin.profile.update');
+    Route::put('/profil/password', [ProfileController::class, 'updatePassword'])->name('admin.profile.password');
+});
+
+// 4. Halaman yang dipakai ADMIN dan PETUGAS
+Route::middleware(['auth', 'role:1,2'])->group(function () {
+
+    // Manajemen Buku
+    Route::get('/admin/buku', [BukuController::class, 'index'])->name('buku.index');
+    Route::post('/admin/buku/store', [BukuController::class, 'store'])->name('buku.store');
+    Route::post('/admin/buku/update/{id}', [BukuController::class, 'update'])->name('buku.update');
+    Route::post('/admin/buku/delete/{id}', [BukuController::class, 'destroy'])->name('buku.destroy');
+    Route::get('/admin/buku/{id}', [BukuController::class, 'show'])->name('buku.show');
+    Route::post('/admin/buku/bulk', [BukuController::class, 'bulkStore'])->name('buku.bulk');
+
     Route::prefix('admin')->group(function () {
-        Route::resource('petugas', PetugasController::class)
+        // Manajemen Buku (Otomatis membuat semua route CRUD dengan awalan /admin/buku)
+        Route::resource('buku', BukuController::class);
+
+        // Manajemen Kategori
+        Route::resource('kategori', KategoriController::class)
             ->only(['index', 'store', 'update', 'destroy']);
-    });
-    Route::middleware(['auth'])->prefix('dashboard/admin')->group(function () {
-        Route::get('/profil', [ProfileController::class, 'show'])->name('admin.profile');
-        Route::put('/profil', [ProfileController::class, 'update'])->name('admin.profile.update');
-        Route::put('/profil/password', [ProfileController::class, 'updatePassword'])->name('admin.profile.password');
+
+        // Manajemen Penulis
+        Route::resource('penulis', App\Http\Controllers\PenulisController::class)
+            ->only(['index', 'store', 'update', 'destroy']);
+
+        // Manajemen Penerbit
+        Route::resource('penerbit', PenerbitController::class)
+            ->only(['index', 'store', 'update', 'destroy']);
+
+        // Manajemen Rak Buku
+        Route::resource('rak', RakBukuController::class)
+            ->only(['index', 'store', 'update', 'destroy']);
+
+        // Manajemen Eksemplar Buku
+        Route::resource('eksemplar', EksemplarBukuController::class)
+            ->only(['index', 'store', 'update', 'destroy']);
+
+        // Manajemen File Digital (Berkas Digital)
+        Route::post('/file-digital/cek-link', [BerkasDigitalController::class, 'cekLink'])
+            ->name('file-digital.cek-link');
+        Route::resource('file-digital', BerkasDigitalController::class)
+            ->only(['index', 'store', 'update', 'destroy']);
+
+        // Manajemen Anggota
+        Route::resource('anggota', AnggotaController::class)
+            ->only(['index', 'store', 'update', 'destroy']);
+
+        // Manajemen Laporan
+        Route::get('/laporan', [App\Http\Controllers\LaporanController::class, 'index'])->name('laporan.index');
+
+        // Peminjaman & Pengembalian
+        Route::get('peminjaman', [PeminjamanController::class, 'index'])->name('peminjaman.index');
+        Route::post('peminjaman', [PeminjamanController::class, 'store'])->name('peminjaman.store');
+
+        Route::get('pengembalian', [PengembalianController::class, 'index'])->name('pengembalian.index');
+        Route::get('peminjaman/{id}/kembali', [PeminjamanController::class, 'formKembali'])->name('peminjaman.kembali.form');
+        Route::post('peminjaman/{id}/kembali', [PeminjamanController::class, 'kembali'])->name('peminjaman.kembali');
+        Route::post('peminjaman/{id}/lunasi-denda', [PeminjamanController::class, 'lunasi'])->name('peminjaman.denda.lunas');
     });
 });
 
-// Manajemen Buku
-Route::get('/admin/buku', [BukuController::class, 'index'])->name('buku.index');
-Route::post('/admin/buku/store', [BukuController::class, 'store'])->name('buku.store');
-Route::post('/admin/buku/update/{id}', [BukuController::class, 'update'])->name('buku.update');
-Route::post('/admin/buku/delete/{id}', [BukuController::class, 'destroy'])->name('buku.destroy');
-Route::get('/admin/buku/{id}', [BukuController::class, 'show'])->name('buku.show');
-Route::post('/admin/buku/bulk', [BukuController::class, 'bulkStore'])->name('buku.bulk');
-
-
-Route::prefix('admin')->group(function () {
-    // Manajemen Buku (Otomatis membuat semua route CRUD dengan awalan /admin/buku)
-    Route::resource('buku', BukuController::class);
-
-    // Manajemen Kategori (Otomatis membuat semua route CRUD dengan awalan /admin/kategori)
-    Route::resource('kategori', KategoriController::class)
-        ->only(['index', 'store', 'update', 'destroy']);
-
-    // Manajemen Penulis (Disamakan menggunakan Resource & Prefiks Admin)
-    Route::resource('penulis', App\Http\Controllers\PenulisController::class)
-        ->only(['index', 'store', 'update', 'destroy']);
-
-    // Manajemen Penerbit (Diubah ke sini agar konsisten)
-    Route::resource('penerbit', PenerbitController::class)
-        ->only(['index', 'store', 'update', 'destroy']);
-
-    // Manajemen Rak Buku
-    Route::resource('rak', RakBukuController::class)
-        ->only(['index', 'store', 'update', 'destroy']);
-
-    // Manajemen Eksemplar Buku
-    Route::resource('eksemplar', EksemplarBukuController::class)
-        ->only(['index', 'store', 'update', 'destroy']);
-
-    // Manajemen File Digital (Berkas Digital)
-    Route::post('/file-digital/cek-link', [BerkasDigitalController::class, 'cekLink'])
-        ->name('file-digital.cek-link');
-    Route::resource('file-digital', BerkasDigitalController::class)
-        ->only(['index', 'store', 'update', 'destroy']);
-
-    Route::resource('anggota', AnggotaController::class)
-        ->only(['index', 'store', 'update', 'destroy']);
-
+// 5. Khusus ADMIN
+Route::middleware(['auth', 'role:1'])->prefix('admin')->group(function () {
+    // Kelola data petugas → /admin/petugas (route name: petugas.index, petugas.store, dst.)
     Route::resource('petugas', PetugasController::class)
         ->only(['index', 'store', 'update', 'destroy']);
 
-    // Manajemen Laporan
-    Route::get('/laporan', [App\Http\Controllers\LaporanController::class, 'index'])->name('laporan.index');
-
-    // Manajemen Riwayat Aktivitas (Tambahkan di sini)
-    Route::get('/riwayat-aktivitas', [App\Http\Controllers\RiwayatAktivitasController::class, 'index'])->name('riwayat-aktivitas.index');
-
-    Route::get('peminjaman', [PeminjamanController::class, 'index'])->name('peminjaman.index');
-    Route::post('peminjaman', [PeminjamanController::class, 'store'])->name('peminjaman.store');
-
-    Route::get('pengembalian', [PengembalianController::class, 'index'])->name('pengembalian.index');
-    Route::get('peminjaman/{id}/kembali', [PeminjamanController::class, 'formKembali'])->name('peminjaman.kembali.form');
-    Route::post('peminjaman/{id}/kembali', [PeminjamanController::class, 'kembali'])->name('peminjaman.kembali');
-    Route::post('peminjaman/{id}/lunasi-denda', [PeminjamanController::class, 'lunasi'])->name('peminjaman.denda.lunas');
+    // Riwayat Aktivitas
+    Route::get('/riwayat-aktivitas', [RiwayatAktivitasController::class, 'index'])
+        ->name('riwayat-aktivitas.index');
 });

@@ -349,14 +349,11 @@
             }
         </style>
 
-        <div class="kt-head">
-            <h1>Manajemen Rak Buku</h1>
-            <p>Kelola posisi dan lokasi rak buku di perpustakaan.</p>
-        </div>
+        
         <div class="kt-card kt-top">
             <div>
-                <h2>Daftar Rak Buku</h2>
-                <p>Total seluruh rak buku terdaftar di sistem.</p>
+                <h2>Manajemen Rak Buku</h2>
+                <p>Kelola posisi dan lokasi rak buku di perpustakaan.</p>
             </div>
             <button type="button" class="kt-btn kt-btn-primary" data-open="create">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">

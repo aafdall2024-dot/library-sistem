@@ -185,9 +185,15 @@
 <body class="bg-[#f2f3f7] text-slate-800 antialiased flex h-screen overflow-hidden">
 
     @php
+    // Peran pengguna: 1 = admin, 2 = petugas (layout ini dipakai bersama)
+    $roleId       = (int) (Auth::user()->role_id ?? 0);
+    $isPetugas    = $roleId === 2;
+    $roleLabel    = $isPetugas ? 'Petugas' : 'Administrator';
+    $dashboardUrl = $isPetugas ? route('dashboard.petugas') : url('/dashboard/admin');
+
     // Daftar menu: label, url, pola route untuk status aktif, path ikon (heroicons outline)
     $menus = [
-    ['Dashboard', url('/dashboard/admin'), ['dashboard/admin*', 'admin/dashboard*'], 'M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z'],
+    ['Dashboard', $dashboardUrl, $isPetugas ? ['dashboard/petugas*'] : ['dashboard/admin*', 'admin/dashboard*'], 'M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z'],
     ['Data Buku', route('buku.index'), ['admin/buku*'], 'M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253'],
     ['Kategori', url('/admin/kategori'), ['admin/kategori*'], 'M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z'],
     ['Penulis', url('/admin/penulis'), ['admin/penulis*'], 'M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z'],
@@ -200,6 +206,12 @@
     ['Data Petugas',url('/admin/petugas'), ['admin/petugas*'], 'M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z'],
     ['Laporan', url('/admin/laporan'), ['admin/laporan*'], 'M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z'],
     ];
+
+    // Menu yang hanya boleh dilihat admin
+    $khususAdmin = ['Data Petugas'];
+    if ($isPetugas) {
+        $menus = array_values(array_filter($menus, fn ($m) => ! in_array($m[0], $khususAdmin, true)));
+    }
     @endphp
 
     <!-- Sidebar -->
@@ -214,7 +226,7 @@
             </div>
             <div class="leading-tight">
                 <p class="font-extrabold text-white text-base tracking-wide">perpustakaan</p>
-                <p class="text-[11px] text-sky-200/70 font-medium">Panel Pengelola</p>
+                <p class="text-[11px] text-sky-200/70 font-medium">{{ $isPetugas ? 'Panel Petugas' : 'Panel Pengelola' }}</p>
             </div>
         </div>
 
@@ -241,8 +253,10 @@
         <!-- Info akses + Keluar -->
         <div class="p-4 flex-shrink-0 space-y-3">
             <div class="rounded-xl bg-white/10 ring-1 ring-white/10 px-4 py-3">
-                <p class="text-xs font-bold text-white">Akses admin</p>
-                <p class="text-[11px] text-sky-100/70 mt-0.5 leading-snug">Kelola koleksi, tinjau peminjaman.</p>
+                <p class="text-xs font-bold text-white">{{ $isPetugas ? 'Akses petugas' : 'Akses admin' }}</p>
+                <p class="text-[11px] text-sky-100/70 mt-0.5 leading-snug">
+                    {{ $isPetugas ? 'Layani peminjaman dan pengembalian.' : 'Kelola koleksi, tinjau peminjaman.' }}
+                </p>
             </div>
 
             <form action="{{ route('logout') }}" method="POST">
@@ -279,7 +293,7 @@
 
                         <span class="hidden text-left leading-tight sm:block">
                             <span class="block text-sm font-semibold text-slate-800">{{ Auth::user()->name ?? 'Pengguna' }}</span>
-                            <span class="block text-[11px] text-slate-500">Administrator</span>
+                            <span class="block text-[11px] text-slate-500">{{ $roleLabel }}</span>
                         </span>
 
                         <svg class="h-4 w-4 text-slate-400 transition-transform duration-200" :class="open ? 'rotate-180' : ''"

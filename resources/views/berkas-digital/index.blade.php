@@ -107,14 +107,11 @@
             .kt-src.link { background: var(--brand-soft); color: var(--brand); }
         </style>
 
-        <div class="kt-head">
-            <h1>Manajemen File Digital</h1>
-            <p>Kelola arsip berkas e-book dan dokumen digital perpustakaan.</p>
-        </div>
+        
         <div class="kt-card kt-top">
             <div>
-                <h2>Daftar Berkas Digital</h2>
-                <p>Total seluruh berkas digital terdaftar di sistem.</p>
+                <h2>Manajemen File Digital</h2>
+                <p>Kelola arsip berkas e-book dan dokumen digital perpustakaan.</p>
             </div>
             <button type="button" class="kt-btn kt-btn-primary" data-open="create">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
