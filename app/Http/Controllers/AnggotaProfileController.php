@@ -8,17 +8,10 @@ use Illuminate\Validation\Rule;
 
 class AnggotaProfileController extends Controller
 {
-    public function show(Request $request)
-    {
-        // Ganti nama view ini kalau file profilmu ada di folder lain
-        return view('admin.profile', [
-            'user'   => $request->user(),
-            'layout' => 'layouts.anggota', // samakan dengan nama layout anggota
-            'judul'  => 'Profil Anggota',
-            'rute'   => 'anggota.profile',
-            'label'  => 'Anggota',
-        ]);
-    }
+   public function show(Request $request)
+{
+    return view('anggota.profile', ['user' => $request->user()]);
+}
 
     public function update(Request $request)
     {
